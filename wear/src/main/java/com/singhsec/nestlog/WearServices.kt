@@ -18,7 +18,6 @@ import androidx.wear.protolayout.material.layouts.PrimaryLayout
 import androidx.wear.tiles.RequestBuilders
 import androidx.wear.tiles.TileBuilders
 import androidx.wear.tiles.TileService
-import androidx.wear.tiles.TileUpdateRequester
 import androidx.wear.watchface.complications.data.ComplicationData
 import androidx.wear.watchface.complications.data.ComplicationType
 import androidx.wear.watchface.complications.data.PlainComplicationText
@@ -49,11 +48,11 @@ object WearLogSender {
 }
 
 fun requestTileAndComplicationUpdate(context: Context) {
-    runCatching {
-        TileUpdateRequester.getUpdater(context)
+    runCatching<Unit> {
+        TileService.getUpdater(context)
             .requestUpdate(NesthavenTileService::class.java)
     }
-    runCatching {
+    runCatching<Unit> {
         ComplicationDataSourceUpdateRequester.create(
             context,
             ComponentName(context, LastFeedComplicationService::class.java)
@@ -95,7 +94,11 @@ class NesthavenTileService : TileService() {
                 TimelineBuilders.Timeline.Builder()
                     .addTimelineEntry(
                         TimelineBuilders.TimelineEntry.Builder()
-                            .setLayout(layout)
+                            .setLayout(
+                                LayoutElementBuilders.Layout.Builder()
+                                    .setRoot(layout)
+                                    .build()
+                            )
                             .build()
                     )
                     .build()
