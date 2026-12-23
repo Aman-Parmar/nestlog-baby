@@ -13,6 +13,9 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.onNode
+import androidx.compose.ui.test.performScrollToIndex
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.singhsec.nestlog.core.EntryData
@@ -47,8 +50,13 @@ class ScreenshotTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
-    private fun capture(name: String, content: @Composable () -> Unit) {
+    private fun capture(
+        name: String,
+        beforeCapture: () -> Unit = {},
+        content: @Composable () -> Unit
+    ) {
         composeRule.setContent { content() }
+        beforeCapture()
         composeRule.onRoot().captureRoboImage(
             file = File("build/outputs/roborazzi/$name.png"),
             roborazziOptions = RoborazziOptions(
@@ -119,7 +127,13 @@ class ScreenshotTest {
             side = "L", leftMs = 12 * 60_000L, source = "phone"
         )
         val state = base.copy(entries = base.entries + running)
-        capture("13-dock-closeup") {
+        capture(
+            "13-dock-closeup",
+            beforeCapture = {
+                // hero, rhythm, then the running-timer banner above the dock
+                composeRule.onNode(hasScrollAction()).performScrollToIndex(2)
+            }
+        ) {
             Screen(state) { TodayScreen(state, Actions(), nowMs = now) }
         }
     }

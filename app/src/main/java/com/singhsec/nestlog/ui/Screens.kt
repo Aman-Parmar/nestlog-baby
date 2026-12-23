@@ -536,8 +536,8 @@ private fun LogDock(modifier: Modifier, onLog: (EntryType) -> Unit) {
                         .clickable(interactionSource = interaction, indication = null) {
                             onLog(type)
                         }
-                        .heightIn(min = 78.dp)
-                        .padding(vertical = 12.dp)
+                        .heightIn(min = 98.dp)
+                        .padding(vertical = 10.dp)
                         .semantics { contentDescription = "Log $label" },
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
@@ -1326,8 +1326,11 @@ fun PaywallScreen(state: UiState, actions: Actions, onClose: () -> Unit = {}) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Eyebrow("Nesthaven Pro", color = Nest.RoseDeep)
-                IconButton(onClick = onClose) {
-                    Icon(Icons.Filled.Close, contentDescription = "Close Pro plans")
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = actions.onRestore) { Text("Restore") }
+                    IconButton(onClick = onClose) {
+                        Icon(Icons.Filled.Close, contentDescription = "Close Pro plans")
+                    }
                 }
             }
             Text(
@@ -1877,7 +1880,7 @@ fun OnboardingScreen(state: UiState, actions: Actions) {
                     )
             ) {
                 Column(
-                    Modifier.padding(horizontal = 28.dp, vertical = 24.dp),
+                    Modifier.padding(horizontal = 28.dp, vertical = 14.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
@@ -1886,14 +1889,14 @@ fun OnboardingScreen(state: UiState, actions: Actions) {
                         }
                     }
                     NestMoon(
-                        modifier = Modifier.size(width = 196.dp, height = 136.dp),
+                        modifier = Modifier.size(width = 148.dp, height = 102.dp),
                         sky = Nest.Plum,
                         moon = Nest.HoneyGlow,
                         nest = Nest.RoseGlow,
                         egg = Nest.Moonlight,
                         star = Nest.HoneyGlow
                     )
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(6.dp))
                     Eyebrow("Welcome to Nesthaven", color = Nest.HoneyGlow)
                     Spacer(Modifier.height(8.dp))
                     Text(
@@ -1902,7 +1905,7 @@ fun OnboardingScreen(state: UiState, actions: Actions) {
                         color = Nest.Moonlight,
                         textAlign = TextAlign.Center
                     )
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(8.dp))
                     Text(
                         "No account. No ads. Data never leaves this phone.",
                         style = MaterialTheme.typography.bodyLarge,
@@ -2029,12 +2032,12 @@ fun PrivacyTrustScreen(state: UiState, actions: Actions) {
                     sky = Nest.Plum, moon = Nest.HoneyGlow,
                     nest = Nest.RoseGlow, egg = Nest.Moonlight, star = Nest.HoneyGlow
                 )
-                Column(Modifier.padding(26.dp)) {
+                Column(Modifier.padding(22.dp)) {
                     Eyebrow("Private by design", color = Nest.HoneyGlow)
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(6.dp))
                     Text(
                         "Nothing leaves\nthis phone.",
-                        style = MaterialTheme.typography.displayMedium,
+                        style = MaterialTheme.typography.displaySmall,
                         color = Nest.Moonlight
                     )
                 }
@@ -2049,7 +2052,7 @@ fun PrivacyTrustScreen(state: UiState, actions: Actions) {
                     "No ads, no analytics" to "Nobody is watching the logbook.",
                     "Watch talks to your phone" to "Never to a cloud."
                 ).forEach { (title, body) ->
-                    Row(Modifier.padding(vertical = 7.dp), verticalAlignment = Alignment.Top) {
+                    Row(Modifier.padding(vertical = 5.dp), verticalAlignment = Alignment.Top) {
                         Box(
                             Modifier.size(26.dp).clip(CircleShape)
                                 .background(Nest.Sage.copy(alpha = 0.18f)),
@@ -2120,12 +2123,14 @@ fun WidgetShowcaseScreen(state: UiState) {
             .background(Brush.verticalGradient(listOf(Nest.PlumSoft, Nest.Plum)))
             .padding(horizontal = 24.dp, vertical = 28.dp)
     ) {
+        Eyebrow("Wednesday, Dec 23", color = Nest.HoneyGlow)
+        Spacer(Modifier.height(8.dp))
         Text(
-            "Log from your home screen",
+            "Log from your\nhome screen",
             style = MaterialTheme.typography.displaySmall,
             color = Nest.Moonlight
         )
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(28.dp))
         Surface(
             shape = RoundedCornerShape(32.dp),
             color = Nest.Paper,
@@ -2161,12 +2166,24 @@ fun WidgetShowcaseScreen(state: UiState) {
                 }
             }
         }
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(22.dp))
         Text(
             "One tap. Phone back down.",
             style = MaterialTheme.typography.titleMedium,
             color = Nest.MoonlightSoft
         )
+        Spacer(Modifier.weight(1f))
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center
+        ) {
+            listOf(Nest.HoneyGlow, Nest.MoonlightSoft, Nest.MoonlightSoft).forEach { c ->
+                Box(
+                    Modifier.padding(horizontal = 4.dp).size(8.dp)
+                        .clip(CircleShape).background(c)
+                )
+            }
+        }
     }
 }
 
@@ -2174,7 +2191,7 @@ fun WidgetShowcaseScreen(state: UiState) {
 private fun WidgetPill(label: String, bg: Color, fg: Color, modifier: Modifier = Modifier) {
     Box(
         modifier.clip(RoundedCornerShape(50)).background(bg)
-            .padding(horizontal = 14.dp, vertical = 13.dp),
+            .padding(horizontal = 14.dp, vertical = 16.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(label, style = MaterialTheme.typography.labelLarge, color = fg)
