@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Nesthaven</string>
+    <string name="widget_name">Nesthaven quick log</string>
+    <string name="widget_desc">Last feed and diaper, with one-tap quick logging.</string>
+</resources>

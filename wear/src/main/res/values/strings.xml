@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Nesthaven</string>
+    <string name="tile_name">Nesthaven</string>
+    <string name="tile_desc">Last feed and diaper at a glance.</string>
+    <string name="complication_name">Last feed</string>
+    <string name="complication_desc">Time since the last feed.</string>
+</resources>
