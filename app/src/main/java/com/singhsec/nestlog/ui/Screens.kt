@@ -1,39 +1,49 @@
 package com.singhsec.nestlog.ui
 
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -45,10 +55,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.singhsec.nestlog.billing.Products
 import com.singhsec.nestlog.core.EntryData
@@ -74,62 +89,102 @@ fun rememberNow(tickMs: Long = 30_000L): Long {
     return now
 }
 
+/**
+ * Editorial header: the child's name set large in serif, age beneath it,
+ * avatar medallion, and pill switchers when there are siblings. No app
+ * chrome competing with the baby.
+ */
 @Composable
 fun ChildHeader(state: UiState, actions: Actions) {
     val child = state.selectedChild
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            if (child != null) {
+                AvatarDot(child.name, childColor(child.colorIndex), size = 52.dp)
+                Spacer(Modifier.width(14.dp))
+            }
             Column(Modifier.weight(1f)) {
+                Eyebrow("Nesthaven · private logbook")
+                Spacer(Modifier.height(2.dp))
                 Text(
                     child?.name ?: "Nesthaven",
-                    style = MaterialTheme.typography.headlineMedium
+                    style = MaterialTheme.typography.headlineLarge,
+                    maxLines = 1
                 )
                 if (child != null) {
                     Text(
                         Logic.ageLabel(child.birthEpochDay, LocalDate.now()),
-                        style = MaterialTheme.typography.bodyLarge,
+                        style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
             if (state.isPro) {
-                AssistChip(
-                    onClick = {},
-                    label = { Text("Pro") },
-                    leadingIcon = {
-                        Icon(Icons.Filled.Star, contentDescription = null, Modifier.size(16.dp))
-                    }
-                )
+                Row(
+                    Modifier.clip(RoundedCornerShape(50))
+                        .background(if (isDarkSurface()) Nest.NightRaised else Nest.HoneySoft)
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        Icons.Filled.Star, contentDescription = null,
+                        tint = Nest.Honey, modifier = Modifier.size(15.dp)
+                    )
+                    Spacer(Modifier.width(5.dp))
+                    Text("Pro", style = MaterialTheme.typography.labelLarge)
+                }
             }
         }
-        if (state.children.size > 1 || state.children.isNotEmpty()) {
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (state.children.isNotEmpty()) {
+            Spacer(Modifier.height(12.dp))
+            Row(
+                Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 state.children.forEach { c ->
-                    FilterChip(
-                        selected = c.id == child?.id,
-                        onClick = { actions.onSelectChild(c.id) },
-                        label = { Text(c.name) },
-                        leadingIcon = {
-                            Box(
-                                Modifier.size(10.dp).clip(CircleShape)
-                                    .background(ChildColors[((c.colorIndex % ChildColors.size) + ChildColors.size) % ChildColors.size])
+                    val selected = c.id == child?.id
+                    val interaction = remember { MutableInteractionSource() }
+                    Row(
+                        Modifier.pressScale(interaction)
+                            .clip(RoundedCornerShape(50))
+                            .background(
+                                if (selected) childColor(c.colorIndex)
+                                else if (isDarkSurface()) Nest.NightRaised else Nest.CreamDeep
                             )
-                        }
-                    )
-                }
-                AssistChip(
-                    onClick = actions.onAddChildClick,
-                    label = { Text("Add child") },
-                    leadingIcon = {
-                        Icon(Icons.Filled.Add, contentDescription = null, Modifier.size(16.dp))
+                            .clickable(interactionSource = interaction, indication = null) {
+                                actions.onSelectChild(c.id)
+                            }
+                            .padding(horizontal = 16.dp, vertical = 10.dp)
+                            .semantics { contentDescription = "Show ${c.name}" },
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            Modifier.size(9.dp).clip(CircleShape)
+                                .background(if (selected) Color.White else childColor(c.colorIndex))
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            c.name, style = MaterialTheme.typography.labelLarge,
+                            color = if (selected) Color.White
+                            else MaterialTheme.colorScheme.onSurface
+                        )
                     }
+                }
+                SoftPill(
+                    label = "+ Add child", selected = false,
+                    selectedColor = Nest.Plum, onClick = actions.onAddChildClick
                 )
             }
         }
     }
 }
 
+/**
+ * Today, designed for one thumb at 3am: a hero that answers "how long
+ * since the last feed" in one glance, the day as a ribbon, soft stat
+ * pebbles, and a pinned colour-coded dock for the four logs that matter
+ * most in the dark. Everything else is a quiet pill rail.
+ */
 @Composable
 fun TodayScreen(
     state: UiState,
@@ -146,170 +201,408 @@ fun TodayScreen(
     val lastFeed = state.entries.filter { it.type.isFeed }.maxByOrNull { it.startMs }
     val lastDiaper = state.entries.filter { it.type == EntryType.DIAPER }.maxByOrNull { it.startMs }
     val wake = if (state.isPro) Logic.wakeEstimate(state.entries, nowMs) else null
+    val dark = isDarkSurface()
 
-    LazyColumn(
-        Modifier.fillMaxSize(),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        item {
-            SectionCard {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    StatBlock("feeds today", totals.feeds.toString())
-                    StatBlock("diapers", totals.diapers.toString())
-                    StatBlock("sleep", Logic.formatDuration(totals.sleepMs))
-                    StatBlock(
-                        "bottle",
-                        Logic.amountLabel(totals.bottleMl, state.settings.imperial)
-                    )
-                }
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    "Last feed ${lastFeed?.let { Logic.formatAgo(it.startMs, nowMs) } ?: "—"} · " +
-                        "Last diaper ${lastDiaper?.let { Logic.formatAgo(it.startMs, nowMs) } ?: "—"}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-
-        if (running.isNotEmpty()) {
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 132.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            // ---- Hero -------------------------------------------------
             item {
-                SectionCard(title = "Running now") {
-                    running.forEach { entry ->
-                        Row(
-                            Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                iconFor(entry.type), contentDescription = null,
-                                tint = colorFor(entry.type), modifier = Modifier.size(28.dp)
-                            )
-                            Spacer(Modifier.width(10.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(
-                                    entry.type.label +
-                                        if (entry.type == EntryType.BREAST) {
-                                            " · ${if (entry.side == "R") "Right" else "Left"}"
-                                        } else "",
-                                    style = MaterialTheme.typography.titleMedium
-                                )
-                                Text(
-                                    Logic.formatClockDuration(entry.durationMs(nowMs)),
-                                    style = MaterialTheme.typography.bodyLarge
-                                )
-                            }
-                            if (entry.type == EntryType.BREAST) {
-                                OutlinedButton(onClick = { actions.onSwitchSide(entry) }) {
-                                    Text("Switch side")
-                                }
-                                Spacer(Modifier.width(8.dp))
-                            }
-                            Button(onClick = { actions.onStopTimer(entry) }) { Text("Stop") }
-                        }
-                    }
+                val heroBrush = if (dark) {
+                    Brush.linearGradient(listOf(Nest.NightRaised, Color(0xFF4A2A3A)))
+                } else {
+                    Brush.linearGradient(listOf(Nest.Blush, Nest.HoneySoft))
                 }
-            }
-        }
-
-        item {
-            Text("Log", style = MaterialTheme.typography.titleLarge)
-            Spacer(Modifier.height(8.dp))
-            val types = listOf(
-                EntryType.BREAST, EntryType.BOTTLE, EntryType.DIAPER,
-                EntryType.SLEEP, EntryType.SOLIDS, EntryType.PUMP,
-                EntryType.TUMMY, EntryType.TEMP, EntryType.NOTE
-            )
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                types.chunked(3).forEach { rowTypes ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        rowTypes.forEach { type ->
-                            LogTile(type, Modifier.weight(1f)) { actions.onLogType(type) }
-                        }
-                        repeat(3 - rowTypes.size) { Spacer(Modifier.weight(1f)) }
-                    }
-                }
-            }
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AssistChip(onClick = { actions.onQuickDiaper("wet") }, label = { Text("Wet diaper now") })
-                AssistChip(onClick = { actions.onQuickDiaper("dirty") }, label = { Text("Dirty diaper now") })
-            }
-        }
-
-        item {
-            if (state.isPro) {
-                SectionCard(title = "Next nap estimate") {
-                    if (wake != null) {
+                Box(
+                    Modifier.fillMaxWidth()
+                        .shadow(10.dp, RoundedCornerShape(36.dp),
+                            ambientColor = Nest.Rose.copy(alpha = 0.25f),
+                            spotColor = Nest.Rose.copy(alpha = 0.25f))
+                        .clip(RoundedCornerShape(36.dp))
+                        .background(heroBrush)
+                ) {
+                    NestMoon(
+                        modifier = Modifier.align(Alignment.TopEnd)
+                            .size(width = 150.dp, height = 104.dp)
+                            .padding(top = 10.dp, end = 12.dp)
+                            .alpha(0.95f),
+                        sky = if (dark) Color(0xFF402A3B) else Nest.Blush,
+                        moon = if (dark) Nest.HoneyGlow else Nest.Honey,
+                        nest = if (dark) Nest.RoseGlow else Nest.Rose,
+                        egg = if (dark) Nest.Moonlight else Nest.Paper,
+                        star = if (dark) Nest.HoneyGlow else Nest.Rose
+                    )
+                    Column(Modifier.padding(24.dp)) {
+                        Eyebrow(
+                            "Since ${child?.name ?: "baby"}'s last feed",
+                            color = if (dark) Nest.MoonlightSoft else Nest.RoseDeep
+                        )
+                        Spacer(Modifier.height(4.dp))
                         Text(
-                            "Usually awake about ${Logic.formatDuration(wake.typicalAwakeMs)} " +
-                                "between sleeps (from ${wake.sampleCount} gaps in ${child?.name ?: "your baby"}'s own log).",
-                            style = MaterialTheme.typography.bodyLarge
+                            lastFeed?.let {
+                                Logic.formatDuration(nowMs - it.startMs)
+                            } ?: "—",
+                            style = MaterialTheme.typography.displayLarge,
+                            color = if (dark) Nest.Moonlight else Nest.Cocoa
                         )
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            "Next nap around ${Logic.timeLabel(wake.nextNapMs, zone)}",
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                        Text(
-                            "Estimate from your logs only — not medical guidance.",
+                            buildString {
+                                append(
+                                    lastFeed?.let {
+                                        "Last feed ${Logic.timeLabel(it.startMs, zone)}"
+                                    } ?: "No feeds logged yet"
+                                )
+                                append("  ·  ")
+                                append(
+                                    lastDiaper?.let {
+                                        "diaper ${Logic.formatAgo(it.startMs, nowMs)}"
+                                    } ?: "no diapers yet"
+                                )
+                            },
                             style = MaterialTheme.typography.bodyMedium,
+                            color = if (dark) Nest.MoonlightSoft else Nest.CocoaSoft
+                        )
+                        if (state.isPro && wake != null) {
+                            Spacer(Modifier.height(14.dp))
+                            Row(
+                                Modifier.clip(RoundedCornerShape(50))
+                                    .background(
+                                        if (dark) Nest.Night.copy(alpha = 0.45f)
+                                        else Nest.Paper.copy(alpha = 0.75f)
+                                    )
+                                    .padding(horizontal = 16.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    "🌙 Next nap around ${Logic.timeLabel(wake.nextNapMs, zone)}",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = if (dark) Nest.Moonlight else Nest.Plum
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ---- Day ribbon + stat pebbles ----------------------------
+            item {
+                NestPanel {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Eyebrow("Today's rhythm")
+                        Text(
+                            Logic.dateLabel(today),
+                            style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                    } else {
-                        Text(
-                            "Keep logging sleep for a few days and Nesthaven will estimate " +
-                                "the usual awake stretch from your own logs.",
-                            style = MaterialTheme.typography.bodyLarge
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    DayRibbon(
+                        entries = state.entries.filter { it.startMs in from until to || (it.isRunning && it.startMs < to) },
+                        dayStartMs = from, dayEndMs = to, nowMs = nowMs
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        StatPebble("feeds", totals.feeds.toString(),
+                            softColorFor(EntryType.BREAST), Modifier.weight(1f))
+                        StatPebble("diapers", totals.diapers.toString(),
+                            softColorFor(EntryType.DIAPER), Modifier.weight(1f))
+                        StatPebble("sleep", Logic.formatDuration(totals.sleepMs),
+                            softColorFor(EntryType.SLEEP), Modifier.weight(1f))
+                        StatPebble(
+                            "bottle",
+                            Logic.amountLabel(totals.bottleMl, state.settings.imperial),
+                            softColorFor(EntryType.BOTTLE), Modifier.weight(1f)
                         )
                     }
                 }
-            } else {
-                ProTeaser(
-                    title = "Next nap estimate",
-                    body = "Pro estimates the usual awake stretch from your baby's own sleep log — no generic schedules, no medical claims.",
-                    actions = actions
-                )
+            }
+
+            // ---- Running timers: a living banner ----------------------
+            if (running.isNotEmpty()) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        running.forEach { entry -> RunningBanner(entry, nowMs, actions) }
+                    }
+                }
+            }
+
+            // ---- Secondary logs + quick diapers -----------------------
+            item {
+                Eyebrow("Also log")
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf(
+                        EntryType.PUMP, EntryType.SOLIDS, EntryType.TUMMY,
+                        EntryType.TEMP, EntryType.NOTE
+                    ).forEach { type ->
+                        val interaction = remember { MutableInteractionSource() }
+                        Row(
+                            Modifier.pressScale(interaction)
+                                .clip(RoundedCornerShape(50))
+                                .background(softColorFor(type))
+                                .clickable(interactionSource = interaction, indication = null) {
+                                    actions.onLogType(type)
+                                }
+                                .heightIn(min = 52.dp)
+                                .padding(horizontal = 18.dp, vertical = 12.dp)
+                                .semantics { contentDescription = "Log ${type.label}" },
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                iconFor(type), contentDescription = null,
+                                tint = colorFor(type), modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(type.label, style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    QuickDiaperPill("Wet diaper now", Modifier.weight(1f)) {
+                        actions.onQuickDiaper("wet")
+                    }
+                    QuickDiaperPill("Dirty diaper now", Modifier.weight(1f)) {
+                        actions.onQuickDiaper("dirty")
+                    }
+                }
+            }
+
+            // ---- Next nap / Pro teaser --------------------------------
+            item {
+                if (state.isPro) {
+                    NestPanel(color = softColorFor(EntryType.SLEEP)) {
+                        Eyebrow("Next nap estimate", color = colorFor(EntryType.SLEEP))
+                        Spacer(Modifier.height(8.dp))
+                        if (wake != null) {
+                            Text(
+                                "Usually awake about ${Logic.formatDuration(wake.typicalAwakeMs)} " +
+                                    "between sleeps, from ${wake.sampleCount} gaps in " +
+                                    "${child?.name ?: "your baby"}'s own log.",
+                                style = MaterialTheme.typography.bodyLarge
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                "Next nap around ${Logic.timeLabel(wake.nextNapMs, zone)}",
+                                style = MaterialTheme.typography.headlineSmall
+                            )
+                            Text(
+                                "Estimate from your logs only — not medical guidance.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        } else {
+                            Text(
+                                "Keep logging sleep for a few days and Nesthaven will " +
+                                    "estimate the usual awake stretch from your own logs.",
+                                style = MaterialTheme.typography.bodyLarge
+                            )
+                        }
+                    }
+                } else {
+                    ProTeaser(
+                        title = "Next nap, from your own logs",
+                        body = "Pro estimates the usual awake stretch from your baby's " +
+                            "own sleep log — no generic schedules, no medical claims.",
+                        actions = actions
+                    )
+                }
+            }
+
+            // ---- Recent -----------------------------------------------
+            item {
+                val recent = state.entries.sortedByDescending { it.startMs }.take(5)
+                Eyebrow("Recent")
+                Spacer(Modifier.height(6.dp))
+                if (recent.isEmpty()) {
+                    NestPanel {
+                        EmptyState(
+                            "The nest is quiet",
+                            "Nothing logged yet. Tap a colour below — one thumb, " +
+                                "half-asleep friendly."
+                        )
+                    }
+                } else {
+                    NestPanel(contentPadding = 12.dp) {
+                        recent.forEachIndexed { index, entry ->
+                            EntryRow(entry, state, nowMs, actions)
+                            if (index < recent.lastIndex) {
+                                Box(
+                                    Modifier.fillMaxWidth().padding(start = 70.dp, end = 12.dp)
+                                        .height(1.dp)
+                                        .background(MaterialTheme.colorScheme.outlineVariant)
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
 
-        item {
-            val recent = state.entries.sortedByDescending { it.startMs }.take(5)
-            SectionCard(title = "Recent") {
-                if (recent.isEmpty()) {
+        // ---- One-thumb dock -------------------------------------------
+        LogDock(
+            modifier = Modifier.align(Alignment.BottomCenter)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            onLog = actions.onLogType
+        )
+    }
+}
+
+@Composable
+private fun QuickDiaperPill(label: String, modifier: Modifier, onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    Box(
+        modifier.pressScale(interaction)
+            .clip(RoundedCornerShape(50))
+            .background(softColorFor(EntryType.DIAPER))
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .heightIn(min = 52.dp)
+            .padding(horizontal = 16.dp, vertical = 13.dp)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            label, style = MaterialTheme.typography.labelLarge,
+            color = colorFor(EntryType.DIAPER), maxLines = 1
+        )
+    }
+}
+
+/**
+ * The dock: four big colour-coded buttons a thumb can find without
+ * looking. Feed rose, bottle honey, diaper sage, sleep plum.
+ */
+@Composable
+private fun LogDock(modifier: Modifier, onLog: (EntryType) -> Unit) {
+    val dark = isDarkSurface()
+    Surface(
+        modifier = modifier.fillMaxWidth()
+            .shadow(14.dp, RoundedCornerShape(36.dp),
+                ambientColor = Nest.Plum.copy(alpha = 0.30f),
+                spotColor = Nest.Plum.copy(alpha = 0.30f)),
+        shape = RoundedCornerShape(36.dp),
+        color = if (dark) Nest.NightSurface else Nest.Paper
+    ) {
+        Row(
+            Modifier.padding(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            listOf(
+                EntryType.BREAST to "Feed",
+                EntryType.BOTTLE to "Bottle",
+                EntryType.DIAPER to "Diaper",
+                EntryType.SLEEP to "Sleep"
+            ).forEach { (type, label) ->
+                val interaction = remember { MutableInteractionSource() }
+                Column(
+                    Modifier.weight(1f).pressScale(interaction)
+                        .clip(RoundedCornerShape(28.dp))
+                        .background(softColorFor(type))
+                        .clickable(interactionSource = interaction, indication = null) {
+                            onLog(type)
+                        }
+                        .heightIn(min = 78.dp)
+                        .padding(vertical = 12.dp)
+                        .semantics { contentDescription = "Log $label" },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Box(
+                        Modifier.size(40.dp).clip(CircleShape)
+                            .background(if (dark) Nest.Night.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.85f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            iconFor(type), contentDescription = null,
+                            tint = colorFor(type), modifier = Modifier.size(22.dp)
+                        )
+                    }
+                    Spacer(Modifier.height(6.dp))
                     Text(
-                        "Nothing logged yet. Tap a tile above — one thumb, half-asleep friendly.",
-                        style = MaterialTheme.typography.bodyLarge
+                        label, style = MaterialTheme.typography.labelLarge,
+                        color = colorFor(type), maxLines = 1
                     )
-                } else {
-                    recent.forEach { entry -> EntryRow(entry, state, nowMs, actions) }
                 }
             }
         }
     }
 }
 
+/** A running timer that breathes gently until you stop it. */
 @Composable
-private fun LogTile(type: EntryType, modifier: Modifier, onClick: () -> Unit) {
-    Card(
-        modifier = modifier.height(92.dp).clickable(onClick = onClick)
-            .semantics { contentDescription = "Log ${type.label}" },
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant
+private fun RunningBanner(entry: EntryData, nowMs: Long, actions: Actions) {
+    val motion = motionEnabled()
+    val transition = rememberInfiniteTransition(label = "timerPulse")
+    val pulse by transition.animateFloat(
+        initialValue = 0.55f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1400),
+            repeatMode = RepeatMode.Reverse
         ),
-        shape = RoundedCornerShape(18.dp)
+        label = "pulseAlpha"
+    )
+    Surface(
+        modifier = Modifier.fillMaxWidth()
+            .shadow(8.dp, RoundedCornerShape(32.dp),
+                ambientColor = paletteFor(entry.type).main.copy(alpha = 0.30f),
+                spotColor = paletteFor(entry.type).main.copy(alpha = 0.30f)),
+        shape = RoundedCornerShape(32.dp),
+        color = softColorFor(entry.type)
     ) {
-        Column(
-            Modifier.fillMaxSize().padding(10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+        Row(
+            Modifier.padding(18.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                iconFor(type), contentDescription = null,
-                tint = colorFor(type), modifier = Modifier.size(30.dp)
-            )
-            Spacer(Modifier.height(6.dp))
-            Text(type.label, style = MaterialTheme.typography.labelLarge)
+            Box(contentAlignment = Alignment.Center) {
+                Box(
+                    Modifier.size(52.dp).clip(CircleShape)
+                        .background(colorFor(entry.type).copy(alpha = if (motion) pulse * 0.35f else 0.25f))
+                )
+                Icon(
+                    iconFor(entry.type), contentDescription = null,
+                    tint = colorFor(entry.type), modifier = Modifier.size(26.dp)
+                )
+            }
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Eyebrow(
+                    entry.type.label + if (entry.type == EntryType.BREAST) {
+                        " · ${if (entry.side == "R") "Right" else "Left"}"
+                    } else "",
+                    color = colorFor(entry.type)
+                )
+                Text(
+                    Logic.formatClockDuration(entry.durationMs(nowMs)),
+                    style = MaterialTheme.typography.headlineMedium
+                )
+            }
+            if (entry.type == EntryType.BREAST) {
+                OutlinedButton(
+                    onClick = { actions.onSwitchSide(entry) },
+                    shape = RoundedCornerShape(50)
+                ) { Text("Switch") }
+                Spacer(Modifier.width(8.dp))
+            }
+            Button(
+                onClick = { actions.onStopTimer(entry) },
+                shape = RoundedCornerShape(50),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = paletteFor(entry.type).main,
+                    contentColor = Color.White
+                )
+            ) { Text("Stop") }
         }
     }
 }
@@ -318,42 +611,55 @@ private fun LogTile(type: EntryType, modifier: Modifier, onClick: () -> Unit) {
 fun EntryRow(entry: EntryData, state: UiState, nowMs: Long, actions: Actions) {
     val zone = ZoneId.systemDefault()
     Row(
-        Modifier.fillMaxWidth().clickable { actions.onEditEntry(entry) }
-            .padding(vertical = 8.dp)
+        Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .clickable { actions.onEditEntry(entry) }
+            .heightIn(min = 60.dp)
+            .padding(horizontal = 10.dp, vertical = 8.dp)
             .semantics { contentDescription = "Edit ${entry.type.label} entry" },
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            Modifier.size(42.dp).clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceVariant),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(iconFor(entry.type), contentDescription = null, tint = colorFor(entry.type))
-        }
-        Spacer(Modifier.width(12.dp))
+        TypeMedallion(entry.type)
+        Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(
                 Logic.entrySummary(entry, state.settings.imperial, nowMs),
                 style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Medium
+                fontWeight = FontWeight.SemiBold
             )
             Text(
                 Logic.timeLabel(entry.startMs, zone) +
-                    if (entry.source == "watch") " · watch" else "",
-                style = MaterialTheme.typography.bodyMedium,
+                    if (entry.source == "watch") " · from watch" else "",
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
         if (entry.isRunning) {
-            Text(
-                Logic.formatClockDuration(entry.durationMs(nowMs)),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.secondary
-            )
+            Row(
+                Modifier.clip(RoundedCornerShape(50))
+                    .background(softColorFor(entry.type))
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    Modifier.size(7.dp).clip(CircleShape)
+                        .background(colorFor(entry.type))
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    Logic.formatClockDuration(entry.durationMs(nowMs)),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = colorFor(entry.type)
+                )
+            }
         }
     }
 }
 
+/**
+ * The day as a story: date set in serif, the ribbon up top, then a
+ * threaded timeline — a soft line with a coloured bead for every log.
+ */
 @Composable
 fun TimelineScreen(
     state: UiState,
@@ -371,82 +677,205 @@ fun TimelineScreen(
         .sortedByDescending { it.startMs }
     val totals = Logic.totals(state.entries, from, to, nowMs)
 
-    Column(Modifier.fillMaxSize().padding(16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedButton(onClick = { dayOffset++ }) { Text("← Prev") }
-            Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    when (dayOffset) {
-                        0L -> "Today"
-                        1L -> "Yesterday"
-                        else -> Logic.dateLabel(date)
-                    },
-                    style = MaterialTheme.typography.titleLarge
-                )
-                Text(
-                    Logic.dateLabel(date),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            Spacer(Modifier.width(10.dp))
-            OutlinedButton(
-                onClick = { if (dayOffset > 0) dayOffset-- },
-                enabled = dayOffset > 0
-            ) { Text("Next →") }
-        }
-        Spacer(Modifier.height(12.dp))
-        SectionCard {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                StatBlock("feeds", totals.feeds.toString())
-                StatBlock("diapers", "${totals.diapers} (${totals.wet}w/${totals.dirty}d)")
-                StatBlock("sleep", Logic.formatDuration(totals.sleepMs))
-                StatBlock("tummy", Logic.formatDuration(totals.tummyMs))
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                DayStepButton(
+                    icon = Icons.Filled.ArrowBack, desc = "Previous day", enabled = true
+                ) { dayOffset++ }
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        when (dayOffset) {
+                            0L -> "Today"
+                            1L -> "Yesterday"
+                            else -> Logic.dateLabel(date)
+                        },
+                        style = MaterialTheme.typography.headlineLarge
+                    )
+                    Text(
+                        Logic.dateLabel(date),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                DayStepButton(
+                    icon = Icons.Filled.ArrowForward, desc = "Next day",
+                    enabled = dayOffset > 0
+                ) { if (dayOffset > 0) dayOffset-- }
             }
         }
-        Spacer(Modifier.height(12.dp))
-        if (dayEntries.isEmpty()) {
-            EmptyState("Nothing logged this day", "Entries you log will appear here, newest first.")
-        } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                items(dayEntries, key = { it.id }) { entry ->
-                    EntryRow(entry, state, nowMs, actions)
+        item {
+            NestPanel {
+                Eyebrow("The day at a glance")
+                Spacer(Modifier.height(10.dp))
+                DayRibbon(dayEntries, from, to, nowMs)
+                Spacer(Modifier.height(16.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    StatPebble("feeds", totals.feeds.toString(),
+                        softColorFor(EntryType.BREAST), Modifier.weight(1f))
+                    StatPebble("diapers", "${totals.diapers} · ${totals.wet}w ${totals.dirty}d",
+                        softColorFor(EntryType.DIAPER), Modifier.weight(1.4f))
+                    StatPebble("sleep", Logic.formatDuration(totals.sleepMs),
+                        softColorFor(EntryType.SLEEP), Modifier.weight(1f))
+                    StatPebble("tummy", Logic.formatDuration(totals.tummyMs),
+                        softColorFor(EntryType.TUMMY), Modifier.weight(1f))
                 }
             }
         }
+        if (dayEntries.isEmpty()) {
+            item {
+                NestPanel {
+                    EmptyState(
+                        "A blank page",
+                        "Nothing logged this day. Entries will thread themselves " +
+                            "here, newest first."
+                    )
+                }
+            }
+        } else {
+            items(dayEntries, key = { it.id }) { entry ->
+                Row(Modifier.fillMaxWidth()) {
+                    // Thread: bead + line down to the next entry
+                    Column(
+                        Modifier.width(46.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        TypeMedallion(entry.type, size = 42.dp, iconSize = 21.dp)
+                        Box(
+                            Modifier.width(2.dp).height(26.dp)
+                                .background(MaterialTheme.colorScheme.outlineVariant)
+                        )
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Column(
+                        Modifier.weight(1f)
+                            .clip(RoundedCornerShape(24.dp))
+                            .background(softColorFor(entry.type).copy(alpha = 0.55f))
+                            .clickable { actions.onEditEntry(entry) }
+                            .heightIn(min = 58.dp)
+                            .padding(horizontal = 18.dp, vertical = 12.dp)
+                            .semantics {
+                                contentDescription = "Edit ${entry.type.label} entry"
+                            }
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                Logic.entrySummary(entry, state.settings.imperial, nowMs),
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.weight(1f)
+                            )
+                            if (entry.isRunning) {
+                                Text(
+                                    Logic.formatClockDuration(entry.durationMs(nowMs)),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = colorFor(entry.type)
+                                )
+                            }
+                        }
+                        Text(
+                            Logic.timeLabel(entry.startMs, zone) +
+                                if (entry.source == "watch") " · from watch" else "",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        }
+        item { Spacer(Modifier.height(12.dp)) }
     }
 }
 
 @Composable
-fun ChartsScreen(state: UiState, actions: Actions, nowMs: Long = rememberNow()) {
-    if (!state.isPro) {
-        Column(Modifier.fillMaxSize().padding(16.dp)) {
-            ProTeaser(
-                title = "Patterns over 7 and 30 days",
-                body = "Pro charts feeds, bottle volume, sleep and diapers from your own logs, so you can see the rhythm change week to week.",
-                actions = actions
+private fun DayStepButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    desc: String,
+    enabled: Boolean,
+    onClick: () -> Unit
+) {
+    val interaction = remember { MutableInteractionSource() }
+    Box(
+        Modifier.size(52.dp).pressScale(interaction)
+            .clip(CircleShape)
+            .background(
+                if (enabled) {
+                    if (isDarkSurface()) Nest.NightRaised else Nest.CreamDeep
+                } else {
+                    (if (isDarkSurface()) Nest.NightRaised else Nest.CreamDeep)
+                        .copy(alpha = 0.4f)
+                }
             )
-            Spacer(Modifier.height(14.dp))
-            // Free preview with real data: today's totals are always free.
-            val zone = ZoneId.systemDefault()
-            val series = Logic.dailySeries(state.entries, Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDate(), 7, zone, nowMs)
-            SectionCard(title = "Feeds, last 7 days (preview)") {
-                BarChart(
-                    values = series.map { it.totals.feeds.toFloat() },
-                    labels = series.map {
-                        it.date.format(DateTimeFormatter.ofPattern("EEE"))
-                    },
-                    barColor = MaterialTheme.colorScheme.secondary
+            .clickable(
+                interactionSource = interaction, indication = null,
+                enabled = enabled, onClick = onClick
+            )
+            .semantics { contentDescription = desc },
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            icon, contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurface
+                .copy(alpha = if (enabled) 1f else 0.35f)
+        )
+    }
+}
+
+/** Patterns: pill segmented controls, one soft chart, the rhythm card. */
+@Composable
+fun ChartsScreen(state: UiState, actions: Actions, nowMs: Long = rememberNow()) {
+    val zone = ZoneId.systemDefault()
+    if (!state.isPro) {
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            item {
+                Text("Patterns", style = MaterialTheme.typography.headlineLarge)
+                Text(
+                    "The rhythm of your days, from your own logs.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            }
+            item {
+                ProTeaser(
+                    title = "Patterns over 7 and 30 days",
+                    body = "Pro charts feeds, bottle volume, sleep and diapers from " +
+                        "your own logs, so you can see the rhythm change week to week.",
+                    actions = actions
+                )
+            }
+            item {
+                val series = Logic.dailySeries(
+                    state.entries,
+                    Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDate(), 7, zone, nowMs
+                )
+                NestPanel {
+                    Eyebrow("Feeds · last 7 days · free preview")
+                    Spacer(Modifier.height(14.dp))
+                    BarChart(
+                        values = series.map { it.totals.feeds.toFloat() },
+                        labels = series.map {
+                            it.date.format(DateTimeFormatter.ofPattern("EEE"))
+                        },
+                        barColor = colorFor(EntryType.BREAST)
+                    )
+                }
             }
         }
         return
     }
     var days by remember { mutableStateOf(7) }
     var metric by remember { mutableStateOf("Feeds") }
-    val zone = ZoneId.systemDefault()
-    val series = Logic.dailySeries(state.entries, Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDate(), days, zone, nowMs)
+    val series = Logic.dailySeries(
+        state.entries, Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDate(), days, zone, nowMs
+    )
     val values: List<Float> = when (metric) {
         "Sleep" -> series.map { (it.totals.sleepMs / 3600_000f) }
         "Diapers" -> series.map { it.totals.diapers.toFloat() }
@@ -461,61 +890,119 @@ fun ChartsScreen(state: UiState, actions: Actions, nowMs: Long = rememberNow()) 
         "Bottle" -> if (state.settings.imperial) " oz" else " ml"
         else -> ""
     }
+    val metricType = when (metric) {
+        "Sleep" -> EntryType.SLEEP
+        "Diapers" -> EntryType.DIAPER
+        "Bottle" -> EntryType.BOTTLE
+        else -> EntryType.BREAST
+    }
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = days == 7, onClick = { days = 7 }, label = { Text("7 days") })
-                FilterChip(selected = days == 30, onClick = { days = 30 }, label = { Text("30 days") })
+            Text("Patterns", style = MaterialTheme.typography.headlineLarge)
+            Text(
+                "The rhythm of your days, from your own logs.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(16.dp))
+            // Segmented range control
+            Row(
+                Modifier.clip(RoundedCornerShape(50))
+                    .background(if (isDarkSurface()) Nest.NightRaised else Nest.CreamDeep)
+                    .padding(5.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                listOf(7 to "7 days", 30 to "30 days").forEach { (d, label) ->
+                    SoftPill(
+                        label = label, selected = days == d,
+                        selectedColor = Nest.Plum, modifier = Modifier.weight(1f)
+                    ) { days = d }
+                }
             }
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("Feeds", "Sleep", "Diapers", "Bottle").forEach { m ->
-                    FilterChip(selected = metric == m, onClick = { metric = m }, label = { Text(m) })
+            Spacer(Modifier.height(12.dp))
+            Row(
+                Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf(
+                    "Feeds" to EntryType.BREAST, "Sleep" to EntryType.SLEEP,
+                    "Diapers" to EntryType.DIAPER, "Bottle" to EntryType.BOTTLE
+                ).forEach { (m, type) ->
+                    SoftPill(
+                        label = m, selected = metric == m,
+                        selectedColor = paletteFor(type).main
+                    ) { metric = m }
                 }
             }
         }
         item {
-            SectionCard(title = "$metric per day") {
+            NestPanel {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Eyebrow("$metric per day", color = colorFor(metricType))
+                    Text(
+                        "avg ${trimNum(if (values.isEmpty()) 0f else values.average().toFloat())}$suffix",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = colorFor(metricType)
+                    )
+                }
+                Spacer(Modifier.height(16.dp))
                 BarChart(
                     values = values,
                     labels = series.map { it.date.format(DateTimeFormatter.ofPattern("M/d")) },
-                    barColor = when (metric) {
-                        "Sleep" -> MaterialTheme.colorScheme.primary
-                        "Diapers" -> MaterialTheme.colorScheme.tertiary
-                        else -> MaterialTheme.colorScheme.secondary
-                    },
+                    barColor = colorFor(metricType),
                     valueSuffix = suffix
                 )
-                Spacer(Modifier.height(8.dp))
-                val avg = if (values.isEmpty()) 0f else values.average().toFloat()
+                Spacer(Modifier.height(12.dp))
                 Text(
-                    "Daily average: ${trimNum(avg)}$suffix · " +
-                        "Best day: ${trimNum(values.maxOrNull() ?: 0f)}$suffix",
-                    style = MaterialTheme.typography.bodyLarge
+                    "Best day: ${trimNum(values.maxOrNull() ?: 0f)}$suffix · " +
+                        "the dashed line is your daily average.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
         item {
             val wake = Logic.wakeEstimate(state.entries, nowMs)
             val feedInterval = Logic.typicalFeedIntervalMs(state.entries, nowMs)
-            SectionCard(title = "Your baby's usual rhythm") {
-                Text(
-                    "Usual awake stretch: " +
-                        (wake?.let { Logic.formatDuration(it.typicalAwakeMs) } ?: "not enough sleep logs yet"),
-                    style = MaterialTheme.typography.bodyLarge
-                )
-                Text(
-                    "Usual gap between feeds: " +
-                        (feedInterval?.let { Logic.formatDuration(it) } ?: "not enough feed logs yet"),
-                    style = MaterialTheme.typography.bodyLarge
-                )
+            NestPanel(color = softColorFor(EntryType.SLEEP)) {
+                Eyebrow("Your baby's usual rhythm", color = colorFor(EntryType.SLEEP))
+                Spacer(Modifier.height(14.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            wake?.let { Logic.formatDuration(it.typicalAwakeMs) } ?: "—",
+                            style = MaterialTheme.typography.headlineMedium
+                        )
+                        Text(
+                            "usual awake stretch",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            feedInterval?.let { Logic.formatDuration(it) } ?: "—",
+                            style = MaterialTheme.typography.headlineMedium
+                        )
+                        Text(
+                            "usual gap between feeds",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
                 Text(
                     "Medians from your own logs. Descriptive only — not medical guidance.",
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -523,10 +1010,12 @@ fun ChartsScreen(state: UiState, actions: Actions, nowMs: Long = rememberNow()) 
     }
 }
 
+/**
+ * Growth as a keepsake: a soft curve, measurements threaded down a line,
+ * milestones as gentle round checks. Records stay readable if Pro lapses.
+ */
 @Composable
 fun GrowthScreen(state: UiState, actions: Actions) {
-    // Existing growth/milestone records stay readable if Pro lapses (data is
-    // never locked); only adding/ticking new ones is a Pro feature.
     val canEdit = state.isPro
     var metric by remember { mutableStateOf("Weight") }
     val growth = state.growth.sortedBy { it.atMs }
@@ -541,27 +1030,54 @@ fun GrowthScreen(state: UiState, actions: Actions) {
             if (state.settings.imperial) Logic.kgToLb(it).toFloat() else it.toFloat()
         }
     }
+    val unit = when (metric) {
+        "Weight" -> if (state.settings.imperial) "lb" else "kg"
+        else -> if (state.settings.imperial) "in" else "cm"
+    }
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        item {
+            Text("Growing", style = MaterialTheme.typography.headlineLarge)
+            Text(
+                "A keepsake curve of ${state.selectedChild?.name ?: "your baby"}, " +
+                    "measured by you.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
         if (!canEdit) {
             item {
                 ProTeaser(
                     title = "Growth log & milestones",
-                    body = "Pro adds new weight, height and head-circumference entries plus the milestones checklist. Anything already logged stays readable below, free forever.",
+                    body = "Pro adds new weight, height and head-circumference entries " +
+                        "plus the milestones checklist. Anything already logged stays " +
+                        "readable below, free forever.",
                     actions = actions
                 )
             }
         }
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 listOf("Weight", "Height", "Head").forEach { m ->
-                    FilterChip(selected = metric == m, onClick = { metric = m }, label = { Text(m) })
+                    SoftPill(
+                        label = m, selected = metric == m,
+                        selectedColor = Nest.SageDeep
+                    ) { metric = m }
                 }
                 Spacer(Modifier.weight(1f))
-                Button(onClick = if (canEdit) actions.onAddGrowthClick else actions.onOpenPaywall) {
+                Button(
+                    onClick = if (canEdit) actions.onAddGrowthClick else actions.onOpenPaywall,
+                    shape = RoundedCornerShape(50),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Nest.SageDeep, contentColor = Color.White
+                    )
+                ) {
                     Icon(Icons.Filled.Add, contentDescription = null, Modifier.size(18.dp))
                     Spacer(Modifier.width(4.dp))
                     Text("Add")
@@ -569,75 +1085,144 @@ fun GrowthScreen(state: UiState, actions: Actions) {
             }
         }
         item {
-            SectionCard(title = "$metric over time") {
+            NestPanel {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Bottom
+                ) {
+                    Eyebrow("$metric over time", color = Nest.SageDeep)
+                    if (values.isNotEmpty()) {
+                        Text(
+                            "${trimNum(values.last())} $unit",
+                            style = MaterialTheme.typography.headlineMedium
+                        )
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
                 if (values.size < 2) {
-                    Text(
-                        "Add at least two measurements to see the curve. " +
-                            "Your records only — Nesthaven does not interpret growth.",
-                        style = MaterialTheme.typography.bodyLarge
+                    EmptyState(
+                        "The first marks",
+                        "Add at least two measurements to see the curve. Your records " +
+                            "only — Nesthaven does not interpret growth."
                     )
                 } else {
                     LineChart(
                         values = values,
-                        lineColor = MaterialTheme.colorScheme.tertiary,
+                        lineColor = if (isDarkSurface()) Nest.SageGlow else Nest.Sage,
                         contentDesc = "$metric chart, ${values.size} measurements, " +
-                            "latest ${trimNum(values.last())}"
+                            "latest ${trimNum(values.last())} $unit"
                     )
                     Text(
-                        "Latest: ${trimNum(values.last())} " +
-                            when (metric) {
-                                "Weight" -> if (state.settings.imperial) "lb" else "kg"
-                                else -> if (state.settings.imperial) "in" else "cm"
-                            },
-                        style = MaterialTheme.typography.bodyLarge
+                        "Latest measurement, in your own hand. No percentiles, " +
+                            "no interpretation — just the story so far.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
         }
         items(growth.reversed(), key = { it.id }) { g ->
             val date = Instant.ofEpochMilli(g.atMs).atZone(ZoneId.systemDefault()).toLocalDate()
-            SectionCard {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth()) {
+                Column(
+                    Modifier.width(46.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Box(
+                        Modifier.size(42.dp).clip(CircleShape)
+                            .background(softColorFor(EntryType.TUMMY)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(
+                            Modifier.size(12.dp).clip(CircleShape)
+                                .background(if (isDarkSurface()) Nest.SageGlow else Nest.Sage)
+                        )
+                    }
+                    Box(
+                        Modifier.width(2.dp).height(22.dp)
+                            .background(MaterialTheme.colorScheme.outlineVariant)
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+                Row(
+                    Modifier.weight(1f)
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(MaterialTheme.colorScheme.surface)
+                        .padding(horizontal = 18.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Column(Modifier.weight(1f)) {
                         Text(Logic.dateLabel(date), style = MaterialTheme.typography.titleMedium)
                         val parts = mutableListOf<String>()
                         g.weightKg?.let { parts.add(Logic.weightLabel(it, state.settings.imperial)) }
                         g.heightCm?.let { parts.add(Logic.lengthLabel(it, state.settings.imperial)) }
                         g.headCm?.let { parts.add("head ${Logic.lengthLabel(it, state.settings.imperial)}") }
-                        Text(parts.joinToString(" · "), style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            parts.joinToString(" · "),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                     IconButton(onClick = { actions.onDeleteGrowth(g.id) }) {
-                        Icon(Icons.Filled.Delete, contentDescription = "Delete measurement")
+                        Icon(
+                            Icons.Filled.Delete, contentDescription = "Delete measurement",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
             }
         }
         item {
-            SectionCard(title = "Milestones") {
+            NestPanel {
+                Eyebrow("Milestones · a memory checklist")
+                Spacer(Modifier.height(8.dp))
                 Text(
-                    "A memory checklist, not a screening tool. Every baby runs on their own clock; " +
+                    "Not a screening tool. Every baby runs on their own clock; " +
                         "talk to your pediatrician with any questions.",
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(10.dp))
                 MILESTONES.forEach { milestone ->
                     val doneAt = state.milestonesDone[milestone.key]
+                    val done = doneAt != null
                     Row(
                         Modifier.fillMaxWidth()
+                            .clip(RoundedCornerShape(20.dp))
                             .clickable(enabled = canEdit) {
-                                actions.onToggleMilestone(milestone.key, doneAt == null)
+                                actions.onToggleMilestone(milestone.key, !done)
                             }
-                            .padding(vertical = 6.dp),
+                            .heightIn(min = 56.dp)
+                            .padding(horizontal = 8.dp, vertical = 8.dp)
+                            .semantics {
+                                contentDescription =
+                                    "${milestone.label}, ${if (done) "done" else "not yet"}"
+                            },
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Checkbox(
-                            checked = doneAt != null,
-                            enabled = canEdit,
-                            onCheckedChange = { actions.onToggleMilestone(milestone.key, it) }
-                        )
+                        Box(
+                            Modifier.size(34.dp).clip(CircleShape)
+                                .background(
+                                    if (done) Nest.Sage
+                                    else if (isDarkSurface()) Nest.NightRaised else Nest.CreamDeep
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (done) {
+                                Icon(
+                                    Icons.Filled.Check, contentDescription = null,
+                                    tint = Color.White, modifier = Modifier.size(19.dp)
+                                )
+                            }
+                        }
+                        Spacer(Modifier.width(14.dp))
                         Column(Modifier.weight(1f)) {
-                            Text(milestone.label, style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                milestone.label,
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = if (done) FontWeight.SemiBold else FontWeight.Normal
+                            )
                             Text(
                                 if (doneAt != null) {
                                     "Done " + Logic.dateLabel(
@@ -645,51 +1230,80 @@ fun GrowthScreen(state: UiState, actions: Actions) {
                                             .atZone(ZoneId.systemDefault()).toLocalDate()
                                     )
                                 } else milestone.ageHint,
-                                style = MaterialTheme.typography.bodyMedium,
+                                style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        if (doneAt != null) {
-                            Icon(
-                                Icons.Filled.Check, contentDescription = null,
-                                tint = MaterialTheme.colorScheme.tertiary
                             )
                         }
                     }
                 }
             }
         }
+        item { Spacer(Modifier.height(12.dp)) }
     }
 }
 
+/** A calm invitation, never a locked door: moon, plain words, one button. */
 @Composable
 fun ProTeaser(title: String, body: String, actions: Actions) {
-    Card(
-        Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer
-        ),
-        shape = RoundedCornerShape(20.dp)
+    val dark = isDarkSurface()
+    Box(
+        Modifier.fillMaxWidth()
+            .shadow(8.dp, RoundedCornerShape(36.dp),
+                ambientColor = Nest.Plum.copy(alpha = 0.25f),
+                spotColor = Nest.Plum.copy(alpha = 0.25f))
+            .clip(RoundedCornerShape(36.dp))
+            .background(
+                if (dark) Brush.linearGradient(listOf(Nest.NightRaised, Color(0xFF4A2A3A)))
+                else Brush.linearGradient(listOf(Color(0xFFF1DFE4), Nest.Blush))
+            )
     ) {
-        Column(Modifier.padding(18.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.Lock, contentDescription = null, Modifier.size(20.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(title, style = MaterialTheme.typography.titleLarge)
-            }
+        NestMoon(
+            modifier = Modifier.align(Alignment.TopEnd)
+                .size(width = 118.dp, height = 82.dp)
+                .padding(top = 8.dp, end = 10.dp)
+                .alpha(0.9f),
+            sky = if (dark) Color(0xFF402A3B) else Color(0xFFF1DFE4),
+            moon = if (dark) Nest.HoneyGlow else Nest.Honey,
+            nest = if (dark) Nest.RoseGlow else Nest.Rose,
+            egg = if (dark) Nest.Moonlight else Nest.Paper,
+            star = if (dark) Nest.HoneyGlow else Nest.Rose
+        )
+        Column(Modifier.padding(24.dp)) {
+            Eyebrow("Nesthaven Pro", color = if (dark) Nest.HoneyGlow else Nest.RoseDeep)
+            Spacer(Modifier.height(6.dp))
+            Text(
+                title, style = MaterialTheme.typography.headlineSmall,
+                modifier = Modifier.padding(end = 84.dp)
+            )
             Spacer(Modifier.height(8.dp))
-            Text(body, style = MaterialTheme.typography.bodyLarge)
-            Spacer(Modifier.height(12.dp))
-            Button(onClick = actions.onOpenPaywall) { Text("See Nesthaven Pro") }
+            Text(
+                body, style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.padding(end = 40.dp)
+            )
+            Spacer(Modifier.height(16.dp))
+            Button(
+                onClick = actions.onOpenPaywall,
+                shape = RoundedCornerShape(50),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (dark) Nest.HoneyGlow else Nest.Plum,
+                    contentColor = if (dark) Color(0xFF3A2A10) else Nest.Cream
+                )
+            ) { Text("See Nesthaven Pro") }
+            Spacer(Modifier.height(8.dp))
             Text(
                 "Core logging, timeline and export stay free forever.",
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
 }
 
+/**
+ * The paywall as a trust page: plum night-sky hero, an honest free-vs-Pro
+ * comparison, plans as calm selectable cards. No countdowns, no pressure —
+ * this is a privacy product for parents.
+ */
 @Composable
 fun PaywallScreen(state: UiState, actions: Actions) {
     val fallback = listOf(
@@ -699,51 +1313,86 @@ fun PaywallScreen(state: UiState, actions: Actions) {
     )
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
-            Text("Nesthaven Pro", style = MaterialTheme.typography.headlineMedium)
-            Spacer(Modifier.height(6.dp))
-            Text(
-                "Everything stays on your phone either way. Pro adds depth, never holds your data hostage.",
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Box(
+                Modifier.fillMaxWidth()
+                    .shadow(10.dp, RoundedCornerShape(36.dp),
+                        ambientColor = Nest.Plum.copy(alpha = 0.35f),
+                        spotColor = Nest.Plum.copy(alpha = 0.35f))
+                    .clip(RoundedCornerShape(36.dp))
+                    .background(
+                        Brush.linearGradient(listOf(Nest.Plum, Color(0xFF33202F)))
+                    )
+            ) {
+                NestMoon(
+                    modifier = Modifier.align(Alignment.TopEnd)
+                        .size(width = 168.dp, height = 116.dp)
+                        .padding(top = 12.dp, end = 14.dp),
+                    sky = Nest.Plum,
+                    moon = Nest.HoneyGlow,
+                    nest = Nest.RoseGlow,
+                    egg = Nest.Moonlight,
+                    star = Nest.HoneyGlow
+                )
+                Column(Modifier.padding(26.dp)) {
+                    Eyebrow("Nesthaven Pro", color = Nest.HoneyGlow)
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "Depth,\nnever hostage.",
+                        style = MaterialTheme.typography.displayMedium,
+                        color = Nest.Moonlight
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        "Everything stays on your phone either way. Pro adds the " +
+                            "patterns, the keepsakes and room for every child — " +
+                            "your logbook is yours, free or Pro.",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = Nest.MoonlightSoft,
+                        modifier = Modifier.padding(end = 72.dp)
+                    )
+                }
+            }
         }
         item {
-            SectionCard(title = "Pro includes") {
+            NestPanel {
+                Eyebrow("Free forever")
+                Spacer(Modifier.height(12.dp))
+                listOf(
+                    "One child, all core logging, one-thumb dock",
+                    "Timeline, day ribbon and daily totals",
+                    "Feeding reminders and home-screen widget",
+                    "Basic watch logging — bottle, breast, diaper, sleep",
+                    "CSV/JSON export and import, always"
+                ).forEach { line -> CheckLine(line, Nest.Sage) }
+                Spacer(Modifier.height(18.dp))
+                Eyebrow("Pro adds", color = Nest.RoseDeep)
+                Spacer(Modifier.height(12.dp))
                 listOf(
                     "Unlimited children (twins, siblings)",
-                    "7/30-day charts for feeds, sleep, diapers, bottle volume",
+                    "7/30-day pattern charts — feeds, sleep, diapers, bottle",
                     "Next-nap estimate from your baby's own sleep log",
-                    "Growth charts + milestones checklist",
+                    "Growth keepsake curve + milestones checklist",
                     "Pediatrician summary PDF",
-                    "Watch extras: pumping, tummy time and solids from your wrist"
-                ).forEach { feature ->
-                    Row(Modifier.padding(vertical = 4.dp)) {
-                        Icon(
-                            Icons.Filled.Check, contentDescription = null,
-                            tint = MaterialTheme.colorScheme.tertiary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(feature, style = MaterialTheme.typography.bodyLarge)
-                    }
-                }
-                Spacer(Modifier.height(6.dp))
+                    "Watch extras: pumping, tummy time and solids"
+                ).forEach { line -> CheckLine(line, Nest.Rose) }
+                Spacer(Modifier.height(14.dp))
                 Text(
-                    "Free forever: one child, all core logging, timeline, daily totals, " +
-                        "reminders, widget, basic watch logging, CSV/JSON export and import. " +
-                        "If Pro lapses, every entry stays readable and exportable.",
-                    style = MaterialTheme.typography.bodyMedium,
+                    "If Pro lapses, every entry stays readable and exportable. " +
+                        "Nothing is ever locked away.",
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
         if (state.isPro) {
             item {
-                SectionCard(title = "You're Pro") {
+                NestPanel(color = softColorFor(EntryType.TUMMY)) {
+                    Eyebrow("You're Pro", color = Nest.SageDeep)
+                    Spacer(Modifier.height(8.dp))
                     Text(
                         "Thanks for supporting a private, ad-free logbook. " +
                             "Manage or cancel anytime in Google Play subscriptions.",
@@ -762,135 +1411,225 @@ fun PaywallScreen(state: UiState, actions: Actions) {
                 } else {
                     "$price $period"
                 }
-                Card(
-                    Modifier.fillMaxWidth().clickable { actions.onPurchase(productId) }
+                val featured = productId == Products.ANNUAL
+                val interaction = remember { MutableInteractionSource() }
+                Surface(
+                    modifier = Modifier.fillMaxWidth().pressScale(interaction)
+                        .shadow(if (featured) 10.dp else 4.dp, RoundedCornerShape(32.dp),
+                            ambientColor = Nest.Rose.copy(alpha = 0.22f),
+                            spotColor = Nest.Rose.copy(alpha = 0.22f))
+                        .clickable(interactionSource = interaction, indication = null) {
+                            actions.onPurchase(productId)
+                        }
                         .semantics { contentDescription = "Buy Pro, $periodLabel" },
-                    colors = CardDefaults.cardColors(
-                        containerColor = if (productId == Products.ANNUAL) {
-                            MaterialTheme.colorScheme.secondaryContainer
-                        } else MaterialTheme.colorScheme.surface
-                    ),
-                    shape = RoundedCornerShape(18.dp)
+                    shape = RoundedCornerShape(32.dp),
+                    color = if (featured) {
+                        if (isDarkSurface()) Color(0xFF5E3428) else Nest.Blush
+                    } else MaterialTheme.colorScheme.surface
                 ) {
                     Row(
-                        Modifier.padding(18.dp),
+                        Modifier.padding(22.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    when (productId) {
+                                        Products.ANNUAL -> "Annual"
+                                        Products.MONTHLY -> "Monthly"
+                                        else -> "Lifetime"
+                                    },
+                                    style = MaterialTheme.typography.headlineSmall
+                                )
+                                if (featured) {
+                                    Spacer(Modifier.width(10.dp))
+                                    Box(
+                                        Modifier.clip(RoundedCornerShape(50))
+                                            .background(Nest.Plum)
+                                            .padding(horizontal = 11.dp, vertical = 5.dp)
+                                    ) {
+                                        Text(
+                                            "7 DAYS FREE",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = Nest.HoneyGlow
+                                        )
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.height(4.dp))
+                            Text(periodLabel, style = MaterialTheme.typography.bodyLarge)
                             Text(
                                 when (productId) {
-                                    Products.ANNUAL -> "Annual"
-                                    Products.MONTHLY -> "Monthly"
-                                    else -> "Lifetime"
+                                    Products.ANNUAL -> "Best value — about $3.33 a month"
+                                    Products.MONTHLY -> "Flexible, cancel anytime"
+                                    else -> "Pay once, keep it for every baby"
                                 },
-                                style = MaterialTheme.typography.titleLarge
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            Text(periodLabel, style = MaterialTheme.typography.bodyLarge)
-                            if (productId == Products.ANNUAL) {
-                                Text(
-                                    "Best value",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
                         }
-                        Button(onClick = { actions.onPurchase(productId) }) { Text("Choose") }
+                        Button(
+                            onClick = { actions.onPurchase(productId) },
+                            shape = RoundedCornerShape(50),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (featured) Nest.Plum
+                                else if (isDarkSurface()) Nest.HoneyGlow else Nest.Plum,
+                                contentColor = if (!featured && isDarkSurface()) {
+                                    Color(0xFF3A2A10)
+                                } else Nest.Cream
+                            )
+                        ) { Text("Choose") }
                     }
                 }
             }
             item {
-                OutlinedButton(onClick = actions.onRestore, modifier = Modifier.fillMaxWidth()) {
-                    Text("Restore purchases")
-                }
-                Spacer(Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = actions.onRestore,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
+                    shape = RoundedCornerShape(50)
+                ) { Text("Restore purchases") }
+                Spacer(Modifier.height(12.dp))
                 Text(
-                    "Subscriptions renew automatically unless cancelled in Google Play at least " +
-                        "24 hours before the period ends. The 7-day trial converts to the annual " +
-                        "plan unless cancelled during the trial. Prices come from Google Play for " +
-                        "your country (US list prices are shown until Play prices load); taxes " +
-                        "may apply. Lifetime is a one-time purchase.",
-                    style = MaterialTheme.typography.bodyMedium,
+                    "Subscriptions renew automatically unless cancelled in Google Play " +
+                        "at least 24 hours before the period ends. The 7-day trial " +
+                        "converts to the annual plan unless cancelled during the trial. " +
+                        "Prices come from Google Play for your country (US list prices " +
+                        "are shown until Play prices load); taxes may apply. " +
+                        "Lifetime is a one-time purchase.",
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 state.billingMessage?.let {
                     Spacer(Modifier.height(8.dp))
-                    Text(it, color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        it, color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
                 }
             }
         }
+        item { Spacer(Modifier.height(12.dp)) }
     }
 }
 
+@Composable
+private fun CheckLine(text: String, tint: Color) {
+    Row(Modifier.padding(vertical = 5.dp), verticalAlignment = Alignment.Top) {
+        Box(
+            Modifier.size(26.dp).clip(CircleShape)
+                .background(tint.copy(alpha = 0.18f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                Icons.Filled.Check, contentDescription = null,
+                tint = tint, modifier = Modifier.size(15.dp)
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Text(text, style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+/** More: children, settings, your data, Pro, about — grouped soft panels. */
 @Composable
 fun MoreScreen(state: UiState, actions: Actions) {
     val settings = state.settings
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
-            SectionCard(title = "Children") {
+            Text("The nest", style = MaterialTheme.typography.headlineLarge)
+            Text(
+                "Children, settings and your data — all on this phone.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        item {
+            NestPanel {
+                Eyebrow("Children")
+                Spacer(Modifier.height(14.dp))
                 state.children.forEach { child ->
                     Row(
                         Modifier.fillMaxWidth().padding(vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Box(
-                            Modifier.size(14.dp).clip(CircleShape)
-                                .background(ChildColors[((child.colorIndex % ChildColors.size) + ChildColors.size) % ChildColors.size])
-                        )
-                        Spacer(Modifier.width(10.dp))
+                        AvatarDot(child.name, childColor(child.colorIndex))
+                        Spacer(Modifier.width(14.dp))
                         Column(Modifier.weight(1f)) {
-                            Text(child.name, style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.Medium)
+                            Text(
+                                child.name, style = MaterialTheme.typography.titleMedium
+                            )
                             Text(
                                 Logic.ageLabel(child.birthEpochDay, LocalDate.now()),
-                                style = MaterialTheme.typography.bodyMedium,
+                                style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        TextButton(onClick = { actions.onRenameChild(child) }) { Text("Edit") }
+                        TextButton(onClick = { actions.onRenameChild(child) }) {
+                            Text("Edit")
+                        }
                         IconButton(onClick = { actions.onDeleteChild(child) }) {
-                            Icon(Icons.Filled.Delete, contentDescription = "Delete ${child.name}")
+                            Icon(
+                                Icons.Filled.Delete,
+                                contentDescription = "Delete ${child.name}",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
                 }
-                Spacer(Modifier.height(8.dp))
-                OutlinedButton(onClick = actions.onAddChildClick, modifier = Modifier.fillMaxWidth()) {
+                Spacer(Modifier.height(10.dp))
+                OutlinedButton(
+                    onClick = actions.onAddChildClick,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                    shape = RoundedCornerShape(50)
+                ) {
                     Icon(Icons.Filled.Add, contentDescription = null, Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text("Add a child")
                 }
                 if (!state.isPro) {
+                    Spacer(Modifier.height(8.dp))
                     Text(
                         "Free includes one child. Pro adds unlimited children; " +
                             "existing children are never locked.",
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
         }
         item {
-            SectionCard(title = "Settings") {
+            NestPanel {
+                Eyebrow("Settings")
+                Spacer(Modifier.height(8.dp))
                 SettingRow(
-                    title = "Imperial units (oz, lb, °F)",
+                    title = "Imperial units",
+                    subtitle = "Ounces, pounds and °F instead of metric.",
                     checked = settings.imperial
                 ) { v -> actions.onUpdateSettings { it.copy(imperial = v) } }
+                Spacer(Modifier.height(14.dp))
+                Text("Theme", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(8.dp))
-                Text("Theme", style = MaterialTheme.typography.bodyLarge)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    Modifier.clip(RoundedCornerShape(50))
+                        .background(if (isDarkSurface()) Nest.NightRaised else Nest.CreamDeep)
+                        .padding(5.dp),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
                     ThemeMode.entries.forEach { mode ->
-                        FilterChip(
+                        SoftPill(
+                            label = mode.name.lowercase()
+                                .replaceFirstChar { it.uppercase() },
                             selected = settings.themeMode == mode,
-                            onClick = { actions.onUpdateSettings { it.copy(themeMode = mode) } },
-                            label = { Text(mode.name.lowercase().replaceFirstChar { it.uppercase() }) }
-                        )
+                            selectedColor = Nest.Plum,
+                            modifier = Modifier.weight(1f)
+                        ) { actions.onUpdateSettings { it.copy(themeMode = mode) } }
                     }
                 }
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(14.dp))
                 SettingRow(
                     title = "Feeding reminder",
                     subtitle = "A gentle nudge if no feed is logged for a while.",
@@ -900,98 +1639,135 @@ fun MoreScreen(state: UiState, actions: Actions) {
                     if (v) actions.onRequestNotifications()
                 }
                 if (settings.reminderEnabled) {
+                    Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(2f, 3f, 4f).forEach { hours ->
-                            FilterChip(
+                            SoftPill(
+                                label = "after ${hours.toInt()}h",
                                 selected = settings.reminderHours == hours,
-                                onClick = { actions.onSetReminder(true, hours) },
-                                label = { Text("after ${hours.toInt()}h") }
-                            )
+                                selectedColor = Nest.Rose
+                            ) { actions.onSetReminder(true, hours) }
                         }
                     }
                 }
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(14.dp))
                 SettingRow(
-                    title = "App lock (biometric)",
-                    subtitle = "Require fingerprint/face or device PIN to open Nesthaven.",
+                    title = "App lock",
+                    subtitle = "Require fingerprint, face or device PIN to open Nesthaven.",
                     checked = settings.appLock
                 ) { v -> actions.onSetAppLock(v) }
             }
         }
         item {
-            SectionCard(title = "Your data") {
+            NestPanel {
+                Eyebrow("Your data")
+                Spacer(Modifier.height(10.dp))
                 Text(
-                    "Export and import are always free. Files go where you put them; " +
-                        "Nesthaven has no server and no INTERNET permission.",
+                    "Export and import are always free. Files go where you put " +
+                        "them; Nesthaven has no server and no INTERNET permission.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                Spacer(Modifier.height(16.dp))
+                Button(
+                    onClick = actions.onExportJson,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
+                    shape = RoundedCornerShape(50),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (isDarkSurface()) Nest.HoneyGlow else Nest.Plum,
+                        contentColor = if (isDarkSurface()) Color(0xFF3A2A10) else Nest.Cream
+                    )
+                ) { Text("Export backup (JSON)") }
                 Spacer(Modifier.height(10.dp))
-                Button(onClick = actions.onExportJson, modifier = Modifier.fillMaxWidth()) {
-                    Text("Export backup (JSON)")
-                }
-                Spacer(Modifier.height(8.dp))
-                OutlinedButton(onClick = actions.onExportCsv, modifier = Modifier.fillMaxWidth()) {
-                    Text("Export entries (CSV)")
-                }
-                Spacer(Modifier.height(8.dp))
-                OutlinedButton(onClick = actions.onImport, modifier = Modifier.fillMaxWidth()) {
-                    Text("Import backup (JSON or CSV)")
-                }
-                Spacer(Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = actions.onExportCsv,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                    shape = RoundedCornerShape(50)
+                ) { Text("Export entries (CSV)") }
+                Spacer(Modifier.height(10.dp))
+                OutlinedButton(
+                    onClick = actions.onImport,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                    shape = RoundedCornerShape(50)
+                ) { Text("Import backup (JSON or CSV)") }
+                Spacer(Modifier.height(10.dp))
                 OutlinedButton(
                     onClick = { if (state.isPro) actions.onExportPdf() else actions.onOpenPaywall() },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                    shape = RoundedCornerShape(50)
                 ) {
-                    Text(if (state.isPro) "Pediatrician summary (PDF)" else "Pediatrician summary PDF (Pro)")
+                    Text(
+                        if (state.isPro) "Pediatrician summary (PDF)"
+                        else "Pediatrician summary PDF (Pro)"
+                    )
                 }
             }
         }
         item {
-            SectionCard(title = "Nesthaven Pro") {
+            NestPanel(color = softColorFor(EntryType.BREAST)) {
+                Eyebrow("Nesthaven Pro", color = Nest.RoseDeep)
+                Spacer(Modifier.height(10.dp))
                 if (state.isPro) {
-                    Text("Pro is active. Thank you!", style = MaterialTheme.typography.bodyLarge)
-                } else {
                     Text(
-                        "Charts, growth, milestones, next-nap estimates, PDF summaries " +
-                            "and unlimited children.",
+                        "Pro is active. Thank you for keeping the nest ad-free.",
                         style = MaterialTheme.typography.bodyLarge
                     )
-                    Spacer(Modifier.height(8.dp))
-                    Button(onClick = actions.onOpenPaywall, modifier = Modifier.fillMaxWidth()) {
-                        Text("See Pro plans")
-                    }
+                } else {
+                    Text(
+                        "Charts, growth, milestones, next-nap estimates, PDF " +
+                            "summaries and unlimited children.",
+                        style = MaterialTheme.typography.bodyLarge
+                    )
+                    Spacer(Modifier.height(14.dp))
+                    Button(
+                        onClick = actions.onOpenPaywall,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
+                        shape = RoundedCornerShape(50),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Nest.Plum, contentColor = Nest.Cream
+                        )
+                    ) { Text("See Pro plans") }
                 }
-                Spacer(Modifier.height(8.dp))
-                OutlinedButton(onClick = actions.onRestore, modifier = Modifier.fillMaxWidth()) {
-                    Text("Restore purchases")
-                }
+                Spacer(Modifier.height(10.dp))
+                OutlinedButton(
+                    onClick = actions.onRestore,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                    shape = RoundedCornerShape(50)
+                ) { Text("Restore purchases") }
             }
         }
         item {
-            SectionCard(title = "About & privacy") {
+            NestPanel {
+                Eyebrow("About & privacy")
+                Spacer(Modifier.height(12.dp))
                 Text(
-                    "Nesthaven is a private logbook for parents. No account, no ads, " +
-                        "no analytics. Everything you log stays in this app on your phone " +
-                        "unless you export it yourself. The watch talks only to your phone.",
+                    "Nesthaven is a private logbook for parents. No account, no " +
+                        "ads, no analytics. Everything you log stays in this app " +
+                        "on your phone unless you export it yourself. The watch " +
+                        "talks only to your phone.",
                     style = MaterialTheme.typography.bodyLarge
                 )
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(10.dp))
                 Text(
-                    "Not a medical device. Nesthaven does not provide medical advice, " +
-                        "diagnosis, feeding recommendations, or developmental assessment. " +
-                        "Estimates come from your own logs. Talk to your pediatrician " +
-                        "with any health questions.",
-                    style = MaterialTheme.typography.bodyMedium,
+                    "Not a medical device. Nesthaven does not provide medical " +
+                        "advice, diagnosis, feeding recommendations, or " +
+                        "developmental assessment. Estimates come from your own " +
+                        "logs. Talk to your pediatrician with any health questions.",
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Spacer(Modifier.height(10.dp))
-                TextButton(onClick = { actions.onOpenUrl(Links.PRIVACY) }) {
-                    Text("Privacy policy")
+                Spacer(Modifier.height(14.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SoftPill(
+                        label = "Privacy policy", selected = false,
+                        selectedColor = Nest.Plum
+                    ) { actions.onOpenUrl(Links.PRIVACY) }
+                    SoftPill(
+                        label = "Support", selected = false,
+                        selectedColor = Nest.Plum
+                    ) { actions.onOpenUrl(Links.SUPPORT) }
                 }
-                TextButton(onClick = { actions.onOpenUrl(Links.SUPPORT) }) {
-                    Text("Support")
-                }
+                Spacer(Modifier.height(12.dp))
                 Text(
                     "Questions? ${Links.EMAIL}",
                     style = MaterialTheme.typography.bodyMedium,
@@ -999,6 +1775,7 @@ fun MoreScreen(state: UiState, actions: Actions) {
                 )
             }
         }
+        item { Spacer(Modifier.height(12.dp)) }
     }
 }
 
@@ -1010,22 +1787,36 @@ private fun SettingRow(
     onChange: (Boolean) -> Unit
 ) {
     Row(
-        Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(title, style = MaterialTheme.typography.titleMedium)
             if (subtitle != null) {
                 Text(
-                    subtitle, style = MaterialTheme.typography.bodyMedium,
+                    subtitle, style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
-        Switch(checked = checked, onCheckedChange = onChange)
+        Spacer(Modifier.width(12.dp))
+        Switch(
+            checked = checked, onCheckedChange = onChange,
+            colors = SwitchDefaults.colors(
+                checkedTrackColor = Nest.Sage,
+                checkedThumbColor = Color.White,
+                uncheckedTrackColor = if (isDarkSurface()) Nest.NightRaised else Nest.CreamDeep,
+                uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                uncheckedBorderColor = Color.Transparent
+            )
+        )
     }
 }
 
+/**
+ * Onboarding as a welcome card: plum night sky, the nest illustration,
+ * a serif greeting, then the form resting in a cream sheet.
+ */
 @Composable
 fun OnboardingScreen(state: UiState, actions: Actions) {
     var name by remember { mutableStateOf("") }
@@ -1033,79 +1824,139 @@ fun OnboardingScreen(state: UiState, actions: Actions) {
     var showDatePicker by remember { mutableStateOf(false) }
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(20.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
-            Spacer(Modifier.height(24.dp))
-            Text("Nesthaven", style = MaterialTheme.typography.headlineMedium)
-            Text(
-                "A private baby logbook",
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.secondary
-            )
-            Spacer(Modifier.height(10.dp))
-            Text(
-                "Log feeds, diapers and sleep one-handed at 3am. No account, no ads, " +
-                    "and your baby's data never leaves this phone — Nesthaven doesn't " +
-                    "even hold the INTERNET permission.",
-                style = MaterialTheme.typography.bodyLarge
-            )
-        }
-        item {
-            SectionCard(title = "Who are we logging for?") {
-                androidx.compose.material3.OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it.take(60) },
-                    label = { Text("Baby's name") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(Modifier.height(10.dp))
-                OutlinedButton(
-                    onClick = { showDatePicker = true },
-                    modifier = Modifier.fillMaxWidth()
+            Box(
+                Modifier.fillMaxWidth()
+                    .shadow(12.dp, RoundedCornerShape(40.dp),
+                        ambientColor = Nest.Plum.copy(alpha = 0.35f),
+                        spotColor = Nest.Plum.copy(alpha = 0.35f))
+                    .clip(RoundedCornerShape(40.dp))
+                    .background(
+                        Brush.verticalGradient(listOf(Nest.Plum, Color(0xFF33202F)))
+                    )
+            ) {
+                Column(
+                    Modifier.padding(horizontal = 28.dp, vertical = 30.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text("Born ${LocalDate.ofEpochDay(birthDay)}")
-                }
-                Spacer(Modifier.height(6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(
-                        selected = !state.settings.imperial,
-                        onClick = { actions.onUpdateSettings { it.copy(imperial = false) } },
-                        label = { Text("Metric (ml, kg)") }
+                    NestMoon(
+                        modifier = Modifier.size(width = 230.dp, height = 160.dp),
+                        sky = Nest.Plum,
+                        moon = Nest.HoneyGlow,
+                        nest = Nest.RoseGlow,
+                        egg = Nest.Moonlight,
+                        star = Nest.HoneyGlow
                     )
-                    FilterChip(
-                        selected = state.settings.imperial,
-                        onClick = { actions.onUpdateSettings { it.copy(imperial = true) } },
-                        label = { Text("Imperial (oz, lb)") }
+                    Spacer(Modifier.height(18.dp))
+                    Eyebrow("Welcome to Nesthaven", color = Nest.HoneyGlow)
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "A quiet logbook\nfor loud nights.",
+                        style = MaterialTheme.typography.displayMedium,
+                        color = Nest.Moonlight,
+                        textAlign = TextAlign.Center
                     )
-                }
-                Spacer(Modifier.height(12.dp))
-                Button(
-                    onClick = { actions.onCreateChild(name.ifBlank { "Baby" }, birthDay) },
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text("Start logging — free") }
-                Spacer(Modifier.height(8.dp))
-                OutlinedButton(onClick = actions.onSeedDemo, modifier = Modifier.fillMaxWidth()) {
-                    Text("Explore with sample data first")
+                    Spacer(Modifier.height(14.dp))
+                    Text(
+                        "Feeds, diapers and sleep — logged one-handed at 3am. " +
+                            "No account, no ads, and your baby's data never leaves " +
+                            "this phone. Nesthaven doesn't even hold the " +
+                            "INTERNET permission.",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = Nest.MoonlightSoft,
+                        textAlign = TextAlign.Center
+                    )
                 }
             }
         }
         item {
-            Text(
-                "Free forever: one child, all core logging, timeline, export. " +
-                    "Pro adds charts, growth, milestones and unlimited children when you want them.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.height(6.dp))
-            Text(
-                "Nesthaven is a logbook, not a medical device, and does not provide " +
-                    "medical advice or diagnosis.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            NestPanel(contentPadding = 24.dp) {
+                Eyebrow("Who are we logging for?")
+                Spacer(Modifier.height(16.dp))
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it.take(60) },
+                    label = { Text("Baby's name") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(20.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(12.dp))
+                OutlinedButton(
+                    onClick = { showDatePicker = true },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
+                    shape = RoundedCornerShape(50)
+                ) {
+                    Text("Born ${LocalDate.ofEpochDay(birthDay)}")
+                }
+                Spacer(Modifier.height(16.dp))
+                Row(
+                    Modifier.clip(RoundedCornerShape(50))
+                        .background(if (isDarkSurface()) Nest.NightRaised else Nest.CreamDeep)
+                        .padding(5.dp),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    SoftPill(
+                        label = "Metric (ml, kg)",
+                        selected = !state.settings.imperial,
+                        selectedColor = Nest.Plum,
+                        modifier = Modifier.weight(1f)
+                    ) { actions.onUpdateSettings { it.copy(imperial = false) } }
+                    SoftPill(
+                        label = "Imperial (oz, lb)",
+                        selected = state.settings.imperial,
+                        selectedColor = Nest.Plum,
+                        modifier = Modifier.weight(1f)
+                    ) { actions.onUpdateSettings { it.copy(imperial = true) } }
+                }
+                Spacer(Modifier.height(20.dp))
+                Button(
+                    onClick = { actions.onCreateChild(name.ifBlank { "Baby" }, birthDay) },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 58.dp),
+                    shape = RoundedCornerShape(50),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Nest.Rose, contentColor = Color.White
+                    )
+                ) {
+                    Text(
+                        "Start logging — free",
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+                OutlinedButton(
+                    onClick = actions.onSeedDemo,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
+                    shape = RoundedCornerShape(50)
+                ) { Text("Explore with sample data first") }
+            }
+        }
+        item {
+            Column(
+                Modifier.padding(horizontal = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    "Free forever: one child, all core logging, timeline, export. " +
+                        "Pro adds charts, growth, milestones and unlimited " +
+                        "children when you want them.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Nesthaven is a logbook, not a medical device, and does not " +
+                        "provide medical advice or diagnosis.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(Modifier.height(16.dp))
+            }
         }
     }
     if (showDatePicker) {

@@ -12,7 +12,16 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,8 +38,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -45,6 +52,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -70,6 +82,9 @@ import com.singhsec.nestlog.ui.GrowthDialog
 import com.singhsec.nestlog.ui.GrowthScreen
 import com.singhsec.nestlog.ui.LogDialog
 import com.singhsec.nestlog.ui.MoreScreen
+import com.singhsec.nestlog.ui.Nest
+import com.singhsec.nestlog.ui.NestMoon
+import com.singhsec.nestlog.ui.isDarkSurface
 import com.singhsec.nestlog.ui.NesthavenTheme
 import com.singhsec.nestlog.ui.OnboardingScreen
 import com.singhsec.nestlog.ui.PumpStopDialog
@@ -357,14 +372,54 @@ private fun NesthavenRoot(vm: AppViewModel, activity: FragmentActivity) {
     Scaffold(
         topBar = { ChildHeader(state, actions) },
         bottomBar = {
-            NavigationBar {
-                Tab.entries.forEach { t ->
-                    NavigationBarItem(
-                        selected = tab == t && !showPaywall,
-                        onClick = { tab = t; showPaywall = false },
-                        icon = { Icon(t.icon, contentDescription = t.label) },
-                        label = { Text(t.label) }
-                    )
+            // Floating pill navigation: the selected tab opens into a
+            // blush pill with its label; the rest stay quiet icons.
+            val dark = isDarkSurface()
+            Surface(
+                modifier = Modifier.fillMaxWidth()
+                    .padding(horizontal = 18.dp, vertical = 12.dp)
+                    .shadow(12.dp, RoundedCornerShape(50),
+                        ambientColor = Nest.Plum.copy(alpha = 0.28f),
+                        spotColor = Nest.Plum.copy(alpha = 0.28f)),
+                shape = RoundedCornerShape(50),
+                color = if (dark) Nest.NightSurface else Nest.Paper
+            ) {
+                Row(
+                    Modifier.padding(7.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Tab.entries.forEach { t ->
+                        val selected = tab == t && !showPaywall
+                        Row(
+                            Modifier.clip(RoundedCornerShape(50))
+                                .background(
+                                    if (selected) {
+                                        if (dark) Nest.NightRaised else Nest.Blush
+                                    } else Color.Transparent
+                                )
+                                .clickable { tab = t; showPaywall = false }
+                                .padding(horizontal = if (selected) 16.dp else 13.dp, vertical = 11.dp)
+                                .semantics { contentDescription = t.label },
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                t.icon, contentDescription = null,
+                                tint = if (selected) {
+                                    if (dark) Nest.HoneyGlow else Nest.RoseDeep
+                                } else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(23.dp)
+                            )
+                            if (selected) {
+                                Spacer(Modifier.width(7.dp))
+                                Text(
+                                    t.label,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = if (dark) Nest.Moonlight else Nest.Cocoa
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -443,26 +498,38 @@ private fun NesthavenRoot(vm: AppViewModel, activity: FragmentActivity) {
 
 @Composable
 private fun LockScreen(onUnlockRequest: () -> Unit) {
+    val dark = isDarkSurface()
     Column(
-        Modifier.fillMaxSize().padding(24.dp),
+        Modifier.fillMaxSize().padding(28.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Spacer(Modifier.height(80.dp))
-        Icon(
-            Icons.Filled.Lock, contentDescription = null,
-            modifier = Modifier.height(48.dp),
-            tint = MaterialTheme.colorScheme.primary
+        Spacer(Modifier.height(72.dp))
+        NestMoon(
+            modifier = Modifier.size(width = 210.dp, height = 146.dp),
+            sky = MaterialTheme.colorScheme.background,
+            moon = if (dark) Nest.HoneyGlow else Nest.Honey,
+            nest = if (dark) Nest.RoseGlow else Nest.Rose,
+            egg = if (dark) Nest.Moonlight else Nest.Paper,
+            star = if (dark) Nest.HoneyGlow else Nest.BlushDeep
         )
-        Spacer(Modifier.height(16.dp))
-        Text("Nesthaven is locked", style = MaterialTheme.typography.titleLarge)
+        Spacer(Modifier.height(26.dp))
+        Text("The nest is resting", style = MaterialTheme.typography.headlineLarge)
         Spacer(Modifier.height(8.dp))
         Text(
             "Your baby's logbook stays private on this phone.",
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Spacer(Modifier.height(24.dp))
-        Button(onClick = onUnlockRequest) { Text("Unlock") }
+        Spacer(Modifier.height(28.dp))
+        Button(
+            onClick = onUnlockRequest,
+            shape = RoundedCornerShape(50),
+            modifier = Modifier.fillMaxWidth().height(56.dp)
+        ) {
+            Icon(Icons.Filled.Lock, contentDescription = null, modifier = Modifier.size(19.dp))
+            Spacer(Modifier.width(8.dp))
+            Text("Unlock Nesthaven")
+        }
     }
 }
 

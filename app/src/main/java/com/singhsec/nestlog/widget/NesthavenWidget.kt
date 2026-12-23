@@ -28,10 +28,11 @@ import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.width
 import androidx.glance.material3.ColorProviders
+import androidx.glance.text.FontFamily
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
-import androidx.glance.unit.ColorProvider
+import androidx.glance.color.ColorProvider
 import com.singhsec.nestlog.MainActivity
 import com.singhsec.nestlog.core.Logic
 import com.singhsec.nestlog.data.NesthavenDb
@@ -100,36 +101,60 @@ private fun WidgetContent(
     diaperAgo: String,
     bottleMl: Int
 ) {
+    // The calm night nursery, widget-sized: warm paper/plum surface,
+    // serif name, colour-coded quick logs matching the phone dock.
     val onSurface = androidx.glance.GlanceTheme.colors.onSurface
     val surface = androidx.glance.GlanceTheme.colors.surface
-    val primary = androidx.glance.GlanceTheme.colors.primary
-    val onPrimary = androidx.glance.GlanceTheme.colors.onPrimary
+    val muted = androidx.glance.GlanceTheme.colors.onSurfaceVariant
     Column(
         modifier = GlanceModifier.fillMaxSize()
             .background(surface)
-            .cornerRadius(20.dp)
-            .padding(14.dp)
+            .cornerRadius(28.dp)
+            .padding(16.dp)
             .clickable(actionStartActivity<MainActivity>()),
         verticalAlignment = Alignment.Top
     ) {
         Text(
-            childName,
-            style = TextStyle(color = onSurface, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            "☾  $childName",
+            style = TextStyle(
+                color = onSurface, fontSize = 19.sp,
+                fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif
+            )
         )
-        Spacer(GlanceModifier.height(4.dp))
+        Spacer(GlanceModifier.height(3.dp))
         Text("Last feed $feedAgo", style = TextStyle(color = onSurface, fontSize = 14.sp))
-        Text("Last diaper $diaperAgo", style = TextStyle(color = onSurface, fontSize = 14.sp))
-        Spacer(GlanceModifier.height(10.dp))
+        Text("Last diaper $diaperAgo", style = TextStyle(color = muted, fontSize = 13.sp))
+        Spacer(GlanceModifier.height(12.dp))
         Row(modifier = GlanceModifier.fillMaxWidth()) {
-            QuickButton("Bottle ${bottleMl}ml", "BOTTLE|breastmilk|$bottleMl|{ts}|$childId|{event}|widget", primary, onPrimary)
+            QuickButton(
+                "Bottle ${bottleMl}ml",
+                "BOTTLE|breastmilk|$bottleMl|{ts}|$childId|{event}|widget",
+                ColorProvider(day = androidx.compose.ui.graphics.Color(0xFFFBE8BE), night = androidx.compose.ui.graphics.Color(0xFF57431C)),
+                ColorProvider(day = androidx.compose.ui.graphics.Color(0xFF7A5510), night = androidx.compose.ui.graphics.Color(0xFFF6CD7E))
+            )
             Spacer(GlanceModifier.width(8.dp))
-            QuickButton("Wet diaper", "DIAPER|wet||{ts}|$childId|{event}|widget", primary, onPrimary)
+            QuickButton(
+                "Wet diaper",
+                "DIAPER|wet||{ts}|$childId|{event}|widget",
+                ColorProvider(day = androidx.compose.ui.graphics.Color(0xFFDCE8D2), night = androidx.compose.ui.graphics.Color(0xFF37492F)),
+                ColorProvider(day = androidx.compose.ui.graphics.Color(0xFF46603F), night = androidx.compose.ui.graphics.Color(0xFFB7D3AC))
+            )
         }
         Spacer(GlanceModifier.height(8.dp))
         Row(modifier = GlanceModifier.fillMaxWidth()) {
-            QuickButton("Dirty diaper", "DIAPER|dirty||{ts}|$childId|{event}|widget", primary, onPrimary)
+            QuickButton(
+                "Dirty diaper",
+                "DIAPER|dirty||{ts}|$childId|{event}|widget",
+                ColorProvider(day = androidx.compose.ui.graphics.Color(0xFFDCE8D2), night = androidx.compose.ui.graphics.Color(0xFF37492F)),
+                ColorProvider(day = androidx.compose.ui.graphics.Color(0xFF46603F), night = androidx.compose.ui.graphics.Color(0xFFB7D3AC))
+            )
             Spacer(GlanceModifier.width(8.dp))
-            QuickButton("Sleep on/off", "SLEEP|||{ts}|$childId|{event}|widget", primary, onPrimary)
+            QuickButton(
+                "Sleep on/off",
+                "SLEEP|||{ts}|$childId|{event}|widget",
+                ColorProvider(day = androidx.compose.ui.graphics.Color(0xFFEBDCE4), night = androidx.compose.ui.graphics.Color(0xFF4A2E3F)),
+                ColorProvider(day = androidx.compose.ui.graphics.Color(0xFF4A2E3F), night = androidx.compose.ui.graphics.Color(0xFFEBDCE4))
+            )
         }
     }
 }
@@ -143,11 +168,11 @@ private fun QuickButton(
 ) {
     Text(
         label,
-        style = TextStyle(color = fg, fontSize = 13.sp, fontWeight = FontWeight.Medium),
+        style = TextStyle(color = fg, fontSize = 13.sp, fontWeight = FontWeight.Bold),
         modifier = GlanceModifier
             .background(bg)
-            .cornerRadius(14.dp)
-            .padding(horizontal = 12.dp, vertical = 9.dp)
+            .cornerRadius(50.dp)
+            .padding(horizontal = 14.dp, vertical = 10.dp)
             .clickable(
                 actionRunCallback<QuickLogAction>(
                     actionParametersOf(QuickLogAction.PayloadKey to payload)

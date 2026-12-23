@@ -45,16 +45,26 @@ class WearMainActivity : ComponentActivity() {
     }
 }
 
+// The calm night nursery on the wrist: plum-brown night, moonlight text,
+// and the same per-activity colours as the phone dock.
 private val WearColors = Colors(
-    primary = Color(0xFFF6C177),
-    onPrimary = Color(0xFF2E1F0E),
-    secondary = Color(0xFFE8B4A0),
-    onSecondary = Color(0xFF2E1F0E),
-    background = Color(0xFF14171C),
-    onBackground = Color(0xFFF2EDE6),
-    surface = Color(0xFF232833),
-    onSurface = Color(0xFFF2EDE6)
+    primary = Color(0xFFF6CD7E),
+    onPrimary = Color(0xFF3A2A10),
+    secondary = Color(0xFFF0B49B),
+    onSecondary = Color(0xFF4A2415),
+    background = Color(0xFF241722),
+    onBackground = Color(0xFFF7E8D8),
+    surface = Color(0xFF402A3B),
+    onSurface = Color(0xFFF7E8D8)
 )
+
+private val ChipBottle = Color(0xFF57431C) to Color(0xFFF6CD7E)
+private val ChipBreast = Color(0xFF5E3428) to Color(0xFFF8DFD2)
+private val ChipDiaper = Color(0xFF37492F) to Color(0xFFDCE8D2)
+private val ChipSleep = Color(0xFF4A2E3F) to Color(0xFFEBDCE4)
+private val ChipPump = Color(0xFF2C4442) to Color(0xFFD8E8E4)
+private val ChipTummy = Color(0xFF3C4D2E) to Color(0xFFE4EFD6)
+private val ChipSolids = Color(0xFF57331F) to Color(0xFFF6DEC9)
 
 @Composable
 fun WearApp(initialState: WearCache.State? = null, initialCenterItemIndex: Int = 0) {
@@ -102,7 +112,7 @@ fun WearApp(initialState: WearCache.State? = null, initialCenterItemIndex: Int =
             ) {
                 item {
                     Text(
-                        state.childName,
+                        "☾  " + state.childName,
                         style = MaterialTheme.typography.title2,
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center,
@@ -138,9 +148,12 @@ fun WearApp(initialState: WearCache.State? = null, initialCenterItemIndex: Int =
                                 log("BOTTLE", "breastmilk", bottleMl, "Bottle logged")
                                 state = state.copy(lastFeedMs = System.currentTimeMillis())
                             },
-                            label = { Text("🍼 Bottle $amountLabel") },
+                            label = { Text("Bottle $amountLabel") },
                             modifier = Modifier.weight(2f),
-                            colors = ChipDefaults.primaryChipColors()
+                            colors = ChipDefaults.chipColors(
+                                backgroundColor = ChipBottle.first,
+                                contentColor = ChipBottle.second
+                            )
                         )
                         Chip(
                             onClick = { bottleMl = (bottleMl + 10).coerceAtMost(400.0) },
@@ -154,7 +167,8 @@ fun WearApp(initialState: WearCache.State? = null, initialCenterItemIndex: Int =
                     val running = state.breastRunningSinceMs > 0
                     if (running) {
                         WearChip(
-                            "🤱 Stop breastfeed (${WearCache.shortAgo(state.breastRunningSinceMs, now)})"
+                            "Stop breastfeed (${WearCache.shortAgo(state.breastRunningSinceMs, now)})",
+                            ChipBreast
                         ) {
                             log("BREAST", state.breastSide, null, "Breastfeed saved")
                             if (initialState == null) WearCache.setBreastRunning(context, 0L)
@@ -169,7 +183,7 @@ fun WearApp(initialState: WearCache.State? = null, initialCenterItemIndex: Int =
                             horizontalArrangement =
                                 androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)
                         ) {
-                            listOf("L" to "🤱 Left", "R" to "🤱 Right").forEach { (side, label) ->
+                            listOf("L" to "Left", "R" to "Right").forEach { (side, label) ->
                                 Chip(
                                     onClick = {
                                         log("BREAST", side, null, "Breastfeed started")
@@ -187,20 +201,23 @@ fun WearApp(initialState: WearCache.State? = null, initialCenterItemIndex: Int =
                                         Text(if (side == suggested) "$label •" else label)
                                     },
                                     modifier = Modifier.weight(1f),
-                                    colors = ChipDefaults.primaryChipColors()
+                                    colors = ChipDefaults.chipColors(
+                                        backgroundColor = ChipBreast.first,
+                                        contentColor = ChipBreast.second
+                                    )
                                 )
                             }
                         }
                     }
                 }
                 item {
-                    WearChip("💧 Wet diaper") {
+                    WearChip("Wet diaper", ChipDiaper) {
                         log("DIAPER", "wet", null, "Wet diaper logged")
                         state = state.copy(lastDiaperMs = System.currentTimeMillis())
                     }
                 }
                 item {
-                    WearChip("💩 Dirty diaper") {
+                    WearChip("Dirty diaper", ChipDiaper) {
                         log("DIAPER", "dirty", null, "Dirty diaper logged")
                         state = state.copy(lastDiaperMs = System.currentTimeMillis())
                     }
@@ -209,8 +226,8 @@ fun WearApp(initialState: WearCache.State? = null, initialCenterItemIndex: Int =
                     val sleeping = state.sleepingSinceMs > 0
                     WearChip(
                         if (sleeping) {
-                            "🌙 Wake up (${WearCache.shortAgo(state.sleepingSinceMs, now)})"
-                        } else "🌙 Start sleep"
+                            "☾ Wake up (${WearCache.shortAgo(state.sleepingSinceMs, now)})"
+                        } else "☾ Start sleep"
                     ) {
                         log("SLEEP", "", null, if (sleeping) "Sleep saved" else "Sleep started")
                         val next = if (sleeping) 0L else System.currentTimeMillis()
@@ -223,8 +240,9 @@ fun WearApp(initialState: WearCache.State? = null, initialCenterItemIndex: Int =
                         val running = state.pumpRunningSinceMs > 0
                         WearChip(
                             if (running) {
-                                "🥛 Stop pumping (${WearCache.shortAgo(state.pumpRunningSinceMs, now)})"
-                            } else "🥛 Start pumping"
+                                "Stop pumping (${WearCache.shortAgo(state.pumpRunningSinceMs, now)})"
+                            } else "Start pumping",
+                            ChipPump
                         ) {
                             log("PUMP", "", null, if (running) "Pumping saved" else "Pumping started")
                             state = state.copy(
@@ -236,8 +254,9 @@ fun WearApp(initialState: WearCache.State? = null, initialCenterItemIndex: Int =
                         val running = state.tummyRunningSinceMs > 0
                         WearChip(
                             if (running) {
-                                "🐣 Stop tummy (${WearCache.shortAgo(state.tummyRunningSinceMs, now)})"
-                            } else "🐣 Start tummy time"
+                                "Stop tummy (${WearCache.shortAgo(state.tummyRunningSinceMs, now)})"
+                            } else "Start tummy time",
+                            ChipTummy
                         ) {
                             log("TUMMY", "", null, if (running) "Tummy time saved" else "Tummy time started")
                             state = state.copy(
@@ -246,7 +265,7 @@ fun WearApp(initialState: WearCache.State? = null, initialCenterItemIndex: Int =
                         }
                     }
                     item {
-                        WearChip("🥣 Solids") {
+                        WearChip("Solids", ChipSolids) {
                             log("SOLIDS", "", null, "Solids logged")
                             state = state.copy(lastFeedMs = System.currentTimeMillis())
                         }
@@ -275,12 +294,19 @@ fun WearApp(initialState: WearCache.State? = null, initialCenterItemIndex: Int =
 }
 
 @Composable
-private fun WearChip(label: String, onClick: () -> Unit) {
+private fun WearChip(
+    label: String,
+    colors: Pair<Color, Color> = ChipSleep,
+    onClick: () -> Unit
+) {
     Chip(
         onClick = onClick,
-        label = { Text(label) },
+        label = { Text(label, fontWeight = FontWeight.Bold) },
         modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 3.dp),
-        colors = ChipDefaults.primaryChipColors()
+        colors = ChipDefaults.chipColors(
+            backgroundColor = colors.first,
+            contentColor = colors.second
+        )
     )
 }
 
