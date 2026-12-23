@@ -1658,27 +1658,6 @@ fun MoreScreen(state: UiState, actions: Actions) {
                 Spacer(Modifier.height(14.dp))
                 Text("Theme", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(8.dp))
-                Spacer(Modifier.height(16.dp))
-                Button(
-                    onClick = { actions.onCreateChild(name.ifBlank { "Baby" }, birthDay) },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 58.dp),
-                    shape = RoundedCornerShape(50),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Nest.Rose, contentColor = Color.White
-                    )
-                ) {
-                    Text(
-                        "Start logging — free",
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                }
-                Spacer(Modifier.height(10.dp))
-                OutlinedButton(
-                    onClick = actions.onSeedDemo,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
-                    shape = RoundedCornerShape(50)
-                ) { Text("Explore with sample data first") }
-                Spacer(Modifier.height(14.dp))
                 Row(
                     Modifier.clip(RoundedCornerShape(50))
                         .background(if (isDarkSurface()) Nest.NightRaised else Nest.CreamDeep)
@@ -1961,6 +1940,26 @@ fun OnboardingScreen(state: UiState, actions: Actions) {
                     Text("Born ${LocalDate.ofEpochDay(birthDay)}")
                 }
                 Spacer(Modifier.height(16.dp))
+                Button(
+                    onClick = { actions.onCreateChild(name.ifBlank { "Baby" }, birthDay) },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 58.dp),
+                    shape = RoundedCornerShape(50),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Nest.Rose, contentColor = Color.White
+                    )
+                ) {
+                    Text(
+                        "Start logging — free",
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+                OutlinedButton(
+                    onClick = actions.onSeedDemo,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
+                    shape = RoundedCornerShape(50)
+                ) { Text("Explore with sample data first") }
+                Spacer(Modifier.height(14.dp))
                 Row(
                     Modifier.clip(RoundedCornerShape(50))
                         .background(if (isDarkSurface()) Nest.NightRaised else Nest.CreamDeep)
