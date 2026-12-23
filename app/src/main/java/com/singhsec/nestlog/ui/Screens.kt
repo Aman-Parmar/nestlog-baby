@@ -723,8 +723,8 @@ fun TimelineScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     StatPebble("feeds", totals.feeds.toString(),
                         softColorFor(EntryType.BREAST), Modifier.weight(1f))
-                    StatPebble("diapers", "${totals.diapers} · ${totals.wet}w ${totals.dirty}d",
-                        softColorFor(EntryType.DIAPER), Modifier.weight(1.4f))
+                    StatPebble("diapers", totals.diapers.toString(),
+                        softColorFor(EntryType.DIAPER), Modifier.weight(1f))
                     StatPebble("sleep", Logic.formatDuration(totals.sleepMs),
                         softColorFor(EntryType.SLEEP), Modifier.weight(1f))
                     StatPebble("tummy", Logic.formatDuration(totals.tummyMs),
@@ -1876,8 +1876,6 @@ fun OnboardingScreen(state: UiState, actions: Actions) {
                         star = Nest.HoneyGlow
                     )
                     Spacer(Modifier.height(6.dp))
-                    Eyebrow("Welcome to Nesthaven", color = Nest.HoneyGlow)
-                    Spacer(Modifier.height(8.dp))
                     Text(
                         "A quiet logbook\nfor loud nights.",
                         style = MaterialTheme.typography.displayMedium,
@@ -2004,14 +2002,12 @@ fun PrivacyTrustScreen(state: UiState, actions: Actions) {
             ) {
                 NestMoon(
                     modifier = Modifier.align(Alignment.TopEnd)
-                        .size(width = 138.dp, height = 96.dp)
+                        .size(width = 104.dp, height = 72.dp)
                         .padding(top = 12.dp, end = 14.dp),
                     sky = Nest.Plum, moon = Nest.HoneyGlow,
                     nest = Nest.RoseGlow, egg = Nest.Moonlight, star = Nest.HoneyGlow
                 )
                 Column(Modifier.padding(22.dp)) {
-                    Eyebrow("Private by design", color = Nest.HoneyGlow)
-                    Spacer(Modifier.height(6.dp))
                     Text(
                         "Nothing leaves\nthis phone.",
                         style = MaterialTheme.typography.displaySmall,
