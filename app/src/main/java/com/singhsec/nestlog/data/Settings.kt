@@ -44,16 +44,16 @@ class SettingsStore(private val context: Context) {
 
     private fun androidx.datastore.preferences.core.Preferences.toSettings(): AppSettings =
         AppSettings(
-            imperial = p[Keys.imperial] ?: false,
-            themeMode = runCatching { ThemeMode.valueOf(p[Keys.theme] ?: "SYSTEM") }
+            imperial = this[Keys.imperial] ?: false,
+            themeMode = runCatching { ThemeMode.valueOf(this[Keys.theme] ?: "SYSTEM") }
                 .getOrDefault(ThemeMode.SYSTEM),
-            reminderEnabled = p[Keys.reminderEnabled] ?: false,
-            reminderHours = p[Keys.reminderHours] ?: 3f,
-            appLock = p[Keys.appLock] ?: false,
-            onboarded = p[Keys.onboarded] ?: false,
-            selectedChildId = p[Keys.selectedChildId] ?: 0,
-            proCached = p[Keys.proCached] ?: false,
-            lastBottleMl = (p[Keys.lastBottleMl] ?: 120f).toDouble()
+            reminderEnabled = this[Keys.reminderEnabled] ?: false,
+            reminderHours = this[Keys.reminderHours] ?: 3f,
+            appLock = this[Keys.appLock] ?: false,
+            onboarded = this[Keys.onboarded] ?: false,
+            selectedChildId = this[Keys.selectedChildId] ?: 0,
+            proCached = this[Keys.proCached] ?: false,
+            lastBottleMl = (this[Keys.lastBottleMl] ?: 120f).toDouble()
         )
 
     /**

@@ -8,39 +8,65 @@ object WearCache {
 
     data class State(
         val childName: String = "Nesthaven",
+        val childId: Long = 0,
         val lastFeedMs: Long = 0,
         val lastDiaperMs: Long = 0,
         val sleepingSinceMs: Long = 0,
         val pro: Boolean = false,
-        val breastRunningSinceMs: Long = 0
+        val breastRunningSinceMs: Long = 0,
+        val breastSide: String = "L",
+        val pumpRunningSinceMs: Long = 0,
+        val tummyRunningSinceMs: Long = 0,
+        val lastBottleMl: Double = 120.0,
+        val imperial: Boolean = false
     )
 
     fun read(context: Context): State {
         val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         return State(
             childName = p.getString("childName", "Nesthaven") ?: "Nesthaven",
+            childId = p.getLong("childId", 0),
             lastFeedMs = p.getLong("lastFeedMs", 0),
             lastDiaperMs = p.getLong("lastDiaperMs", 0),
             sleepingSinceMs = p.getLong("sleepingSinceMs", 0),
             pro = p.getBoolean("pro", false),
-            breastRunningSinceMs = p.getLong("breastRunningSinceMs", 0)
+            breastRunningSinceMs = p.getLong("breastRunningSinceMs", 0),
+            breastSide = p.getString("breastSide", "L") ?: "L",
+            pumpRunningSinceMs = p.getLong("pumpRunningSinceMs", 0),
+            tummyRunningSinceMs = p.getLong("tummyRunningSinceMs", 0),
+            lastBottleMl = p.getFloat("lastBottleMl", 120f).toDouble(),
+            imperial = p.getBoolean("imperial", false)
         )
     }
 
     fun write(
         context: Context,
         childName: String,
+        childId: Long,
         lastFeedMs: Long,
         lastDiaperMs: Long,
         sleepingSinceMs: Long,
-        pro: Boolean
+        pro: Boolean,
+        breastRunningSinceMs: Long,
+        breastSide: String,
+        pumpRunningSinceMs: Long,
+        tummyRunningSinceMs: Long,
+        lastBottleMl: Double,
+        imperial: Boolean
     ) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString("childName", childName)
+            .putLong("childId", childId)
             .putLong("lastFeedMs", lastFeedMs)
             .putLong("lastDiaperMs", lastDiaperMs)
             .putLong("sleepingSinceMs", sleepingSinceMs)
             .putBoolean("pro", pro)
+            .putLong("breastRunningSinceMs", breastRunningSinceMs)
+            .putString("breastSide", breastSide)
+            .putLong("pumpRunningSinceMs", pumpRunningSinceMs)
+            .putLong("tummyRunningSinceMs", tummyRunningSinceMs)
+            .putFloat("lastBottleMl", lastBottleMl.toFloat())
+            .putBoolean("imperial", imperial)
             .apply()
     }
 

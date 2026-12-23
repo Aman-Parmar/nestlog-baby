@@ -49,7 +49,11 @@ class QuickLogAction : ActionCallback {
     ) {
         val payload = parameters[PayloadKey] ?: return
         val ts = System.currentTimeMillis()
-        PhoneWearListenerService.handleLog(context, payload.replace("{ts}", ts.toString()))
+        PhoneWearListenerService.handleLog(
+            context,
+            payload.replace("{ts}", ts.toString())
+                .replace("{event}", java.util.UUID.randomUUID().toString())
+        )
         NesthavenWidget().update(context, glanceId)
     }
 
@@ -78,6 +82,7 @@ class NesthavenWidget : GlanceAppWidget() {
             ) {
                 WidgetContent(
                     childName = child?.name ?: "Nesthaven",
+                    childId = child?.id ?: 0,
                     feedAgo = feedAgo,
                     diaperAgo = diaperAgo,
                     bottleMl = bottleMl
@@ -90,6 +95,7 @@ class NesthavenWidget : GlanceAppWidget() {
 @Composable
 private fun WidgetContent(
     childName: String,
+    childId: Long,
     feedAgo: String,
     diaperAgo: String,
     bottleMl: Int
@@ -115,15 +121,15 @@ private fun WidgetContent(
         Text("Last diaper $diaperAgo", style = TextStyle(color = onSurface, fontSize = 14.sp))
         Spacer(GlanceModifier.height(10.dp))
         Row(modifier = GlanceModifier.fillMaxWidth()) {
-            QuickButton("Bottle ${bottleMl}ml", "BOTTLE|breastmilk|$bottleMl|{ts}", primary, onPrimary)
+            QuickButton("Bottle ${bottleMl}ml", "BOTTLE|breastmilk|$bottleMl|{ts}|$childId|{event}|widget", primary, onPrimary)
             Spacer(GlanceModifier.width(8.dp))
-            QuickButton("Wet diaper", "DIAPER|wet||{ts}", primary, onPrimary)
+            QuickButton("Wet diaper", "DIAPER|wet||{ts}|$childId|{event}|widget", primary, onPrimary)
         }
         Spacer(GlanceModifier.height(8.dp))
         Row(modifier = GlanceModifier.fillMaxWidth()) {
-            QuickButton("Dirty diaper", "DIAPER|dirty||{ts}", primary, onPrimary)
+            QuickButton("Dirty diaper", "DIAPER|dirty||{ts}|$childId|{event}|widget", primary, onPrimary)
             Spacer(GlanceModifier.width(8.dp))
-            QuickButton("Sleep on/off", "SLEEP|||{ts}", primary, onPrimary)
+            QuickButton("Sleep on/off", "SLEEP|||{ts}|$childId|{event}|widget", primary, onPrimary)
         }
     }
 }

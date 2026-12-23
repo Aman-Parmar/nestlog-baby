@@ -8,10 +8,12 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -59,6 +61,11 @@ fun WearApp(initialState: WearCache.State? = null, initialCenterItemIndex: Int =
     val context = LocalContext.current
     var state by remember { mutableStateOf(initialState ?: WearCache.read(context)) }
     var confirmation by remember { mutableStateOf<String?>(null) }
+    var bottleMl by remember { mutableDoubleStateOf(state.lastBottleMl) }
+    LaunchedEffect(state.lastBottleMl) {
+        // Follow the phone's last-used amount until the parent adjusts here.
+        if (bottleMl == 120.0 && state.lastBottleMl != 120.0) bottleMl = state.lastBottleMl
+    }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
 
     LaunchedEffect(Unit) {
@@ -77,7 +84,7 @@ fun WearApp(initialState: WearCache.State? = null, initialCenterItemIndex: Int =
 
     fun log(type: String, subtype: String = "", amountMl: Double? = null, label: String) {
         if (initialState == null) {
-            WearLogSender.send(context, type, subtype, amountMl)
+            WearLogSender.send(context, type, subtype, amountMl, state.childId)
             vibrate(context)
         }
         confirmation = "$label ✓"
@@ -113,25 +120,77 @@ fun WearApp(initialState: WearCache.State? = null, initialCenterItemIndex: Int =
                     )
                 }
                 item {
-                    WearChip("🍼 Bottle 120ml") {
-                        log("BOTTLE", "breastmilk", 120.0, "Bottle logged")
-                        state = state.copy(lastFeedMs = System.currentTimeMillis())
+                    val amountLabel = if (state.imperial) {
+                        "%.1f oz".format(bottleMl / 29.5735)
+                    } else "${bottleMl.toInt()}ml"
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
+                        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)
+                    ) {
+                        Chip(
+                            onClick = { bottleMl = (bottleMl - 10).coerceAtLeast(10.0) },
+                            label = { Text("−") },
+                            modifier = Modifier.weight(0.6f),
+                            colors = ChipDefaults.secondaryChipColors()
+                        )
+                        Chip(
+                            onClick = {
+                                log("BOTTLE", "breastmilk", bottleMl, "Bottle logged")
+                                state = state.copy(lastFeedMs = System.currentTimeMillis())
+                            },
+                            label = { Text("🍼 Bottle $amountLabel") },
+                            modifier = Modifier.weight(2f),
+                            colors = ChipDefaults.primaryChipColors()
+                        )
+                        Chip(
+                            onClick = { bottleMl = (bottleMl + 10).coerceAtMost(400.0) },
+                            label = { Text("+") },
+                            modifier = Modifier.weight(0.6f),
+                            colors = ChipDefaults.secondaryChipColors()
+                        )
                     }
                 }
                 item {
                     val running = state.breastRunningSinceMs > 0
-                    WearChip(
-                        if (running) {
+                    if (running) {
+                        WearChip(
                             "🤱 Stop breastfeed (${WearCache.shortAgo(state.breastRunningSinceMs, now)})"
-                        } else "🤱 Start breastfeed"
-                    ) {
-                        log("BREAST", "L", null, if (running) "Breastfeed saved" else "Breastfeed started")
-                        val next = if (running) 0L else System.currentTimeMillis()
-                        if (initialState == null) WearCache.setBreastRunning(context, next)
-                        state = state.copy(
-                            breastRunningSinceMs = next,
-                            lastFeedMs = if (running) state.lastFeedMs else System.currentTimeMillis()
-                        )
+                        ) {
+                            log("BREAST", state.breastSide, null, "Breastfeed saved")
+                            if (initialState == null) WearCache.setBreastRunning(context, 0L)
+                            state = state.copy(breastRunningSinceMs = 0L)
+                        }
+                    } else {
+                        // Suggest the opposite side from the last feed, but let
+                        // the parent pick either with one tap.
+                        val suggested = if (state.breastSide == "R") "L" else "R"
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
+                            horizontalArrangement =
+                                androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)
+                        ) {
+                            listOf("L" to "🤱 Left", "R" to "🤱 Right").forEach { (side, label) ->
+                                Chip(
+                                    onClick = {
+                                        log("BREAST", side, null, "Breastfeed started")
+                                        val next = System.currentTimeMillis()
+                                        if (initialState == null) {
+                                            WearCache.setBreastRunning(context, next)
+                                        }
+                                        state = state.copy(
+                                            breastRunningSinceMs = next,
+                                            breastSide = side,
+                                            lastFeedMs = next
+                                        )
+                                    },
+                                    label = {
+                                        Text(if (side == suggested) "$label •" else label)
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                    colors = ChipDefaults.primaryChipColors()
+                                )
+                            }
+                        }
                     }
                 }
                 item {
@@ -161,13 +220,29 @@ fun WearApp(initialState: WearCache.State? = null, initialCenterItemIndex: Int =
                 }
                 if (state.pro) {
                     item {
-                        WearChip("🥛 Pumping on/off") {
-                            log("PUMP", "", null, "Pumping toggled")
+                        val running = state.pumpRunningSinceMs > 0
+                        WearChip(
+                            if (running) {
+                                "🥛 Stop pumping (${WearCache.shortAgo(state.pumpRunningSinceMs, now)})"
+                            } else "🥛 Start pumping"
+                        ) {
+                            log("PUMP", "", null, if (running) "Pumping saved" else "Pumping started")
+                            state = state.copy(
+                                pumpRunningSinceMs = if (running) 0L else System.currentTimeMillis()
+                            )
                         }
                     }
                     item {
-                        WearChip("🐣 Tummy time on/off") {
-                            log("TUMMY", "", null, "Tummy time toggled")
+                        val running = state.tummyRunningSinceMs > 0
+                        WearChip(
+                            if (running) {
+                                "🐣 Stop tummy (${WearCache.shortAgo(state.tummyRunningSinceMs, now)})"
+                            } else "🐣 Start tummy time"
+                        ) {
+                            log("TUMMY", "", null, if (running) "Tummy time saved" else "Tummy time started")
+                            state = state.copy(
+                                tummyRunningSinceMs = if (running) 0L else System.currentTimeMillis()
+                            )
                         }
                     }
                     item {

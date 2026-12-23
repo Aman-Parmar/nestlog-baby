@@ -53,7 +53,16 @@ object PdfSummary {
         }
         fun line(text: String, paint: Paint = body, gap: Float = 16f) {
             newPageIfNeeded()
-            canvas.drawText(text, margin, y, paint)
+            // Long names/notes must not run off the page or break lines.
+            val flat = text.replace(Regex("\\s+"), " ").trim()
+            val maxWidth = pageWidth - margin * 2
+            val shown = if (paint.measureText(flat) <= maxWidth) {
+                flat
+            } else {
+                val count = paint.breakText(flat, true, maxWidth - paint.measureText("…"), null)
+                flat.take(count.coerceAtLeast(0)).trimEnd() + "…"
+            }
+            canvas.drawText(shown, margin, y, paint)
             y += gap
         }
 
@@ -104,7 +113,7 @@ object PdfSummary {
                 g.weightKg?.let { parts.add("weight ${Logic.weightLabel(it, imperial)}") }
                 g.heightCm?.let { parts.add("height ${Logic.lengthLabel(it, imperial)}") }
                 g.headCm?.let { parts.add("head ${Logic.lengthLabel(it, imperial)}") }
-                line("$date: ${parts.joinToString(" · ")}")
+                if (parts.isNotEmpty()) line("$date: ${parts.joinToString(" · ")}")
             }
             y += 10f
         }
@@ -130,8 +139,11 @@ object PdfSummary {
             line("$whenLabel — ${Logic.entrySummary(e, imperial, nowMs)}")
         }
 
-        doc.finishPage(page)
-        doc.writeTo(out)
-        doc.close()
+        try {
+            doc.finishPage(page)
+            doc.writeTo(out)
+        } finally {
+            doc.close()
+        }
     }
 }

@@ -39,7 +39,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -49,6 +51,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.singhsec.nestlog.core.ChildData
 import com.singhsec.nestlog.core.EntryData
@@ -109,7 +113,7 @@ private fun NesthavenRoot(vm: AppViewModel, activity: FragmentActivity) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    var tab by remember { mutableStateOf(Tab.TODAY) }
+    var tab by rememberSaveable { mutableStateOf(Tab.TODAY) }
     var showPaywall by remember { mutableStateOf(false) }
     var logType by remember { mutableStateOf<EntryType?>(null) }
     var editEntry by remember { mutableStateOf<EntryData?>(null) }
@@ -119,6 +123,27 @@ private fun NesthavenRoot(vm: AppViewModel, activity: FragmentActivity) {
     var deleteChildCandidate by remember { mutableStateOf<ChildData?>(null) }
     var pumpStopEntry by remember { mutableStateOf<EntryData?>(null) }
     var unlocked by remember { mutableStateOf(false) }
+    var prompting by remember { mutableStateOf(false) }
+    var backgroundedAt by remember { mutableStateOf(0L) }
+    DisposableEffect(activity) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_STOP -> backgroundedAt = System.currentTimeMillis()
+                Lifecycle.Event.ON_START -> {
+                    // Re-lock after a minute in the background (brief SAF/billing
+                    // trips do not force a re-auth).
+                    if (unlocked && backgroundedAt > 0 &&
+                        System.currentTimeMillis() - backgroundedAt > 60_000L
+                    ) {
+                        unlocked = false
+                    }
+                }
+                else -> Unit
+            }
+        }
+        activity.lifecycle.addObserver(observer)
+        onDispose { activity.lifecycle.removeObserver(observer) }
+    }
 
     LaunchedEffect(state.toast) {
         state.toast?.let {
@@ -136,9 +161,9 @@ private fun NesthavenRoot(vm: AppViewModel, activity: FragmentActivity) {
                 val bundle = vm.exportBundle()
                 val json = ExportFormat.toJson(bundle, System.currentTimeMillis())
                 withContext(Dispatchers.IO) {
-                    context.contentResolver.openOutputStream(uri)?.use {
-                        it.write(json.toByteArray(Charsets.UTF_8))
-                    }
+                    val out = context.contentResolver.openOutputStream(uri)
+                        ?: throw IllegalStateException("Could not open destination")
+                    out.use { it.write(json.toByteArray(Charsets.UTF_8)) }
                 }
             }.onSuccess { vm.toast("Backup exported.") }
                 .onFailure { vm.toast("Export failed: ${it.message}") }
@@ -154,9 +179,9 @@ private fun NesthavenRoot(vm: AppViewModel, activity: FragmentActivity) {
                     bundle.entries, bundle.children.associate { it.id to it.name }
                 )
                 withContext(Dispatchers.IO) {
-                    context.contentResolver.openOutputStream(uri)?.use {
-                        it.write(csv.toByteArray(Charsets.UTF_8))
-                    }
+                    val out = context.contentResolver.openOutputStream(uri)
+                        ?: throw IllegalStateException("Could not open destination")
+                    out.use { it.write(csv.toByteArray(Charsets.UTF_8)) }
                 }
             }.onSuccess { vm.toast("CSV exported.") }
                 .onFailure { vm.toast("Export failed: ${it.message}") }
@@ -169,9 +194,11 @@ private fun NesthavenRoot(vm: AppViewModel, activity: FragmentActivity) {
         if (uri != null && child != null) scope.launch {
             runCatching {
                 withContext(Dispatchers.IO) {
-                    context.contentResolver.openOutputStream(uri)?.use { out ->
+                    val out = context.contentResolver.openOutputStream(uri)
+                        ?: throw IllegalStateException("Could not open destination")
+                    out.use {
                         PdfSummary.write(
-                            out, child, state.entries, state.growth,
+                            it, child, state.entries, state.growth,
                             state.settings.imperial
                         )
                     }
@@ -186,9 +213,24 @@ private fun NesthavenRoot(vm: AppViewModel, activity: FragmentActivity) {
         if (uri != null) scope.launch {
             runCatching {
                 val text = withContext(Dispatchers.IO) {
-                    context.contentResolver.openInputStream(uri)
-                        ?.bufferedReader(Charsets.UTF_8)?.readText()
+                    val input = context.contentResolver.openInputStream(uri)
                         ?: throw IllegalStateException("Could not read file")
+                    // Cap import size so a huge/malformed file cannot OOM the app.
+                    val maxBytes = 25 * 1024 * 1024
+                    val bytes = input.use { stream ->
+                        val buffer = ByteArray(64 * 1024)
+                        val out = java.io.ByteArrayOutputStream()
+                        while (true) {
+                            val read = stream.read(buffer)
+                            if (read < 0) break
+                            out.write(buffer, 0, read)
+                            if (out.size() > maxBytes) {
+                                throw IllegalStateException("File is too large to import")
+                            }
+                        }
+                        out.toByteArray()
+                    }
+                    String(bytes, Charsets.UTF_8)
                 }
                 if (text.trimStart().startsWith("{")) {
                     vm.importBundle(ExportFormat.fromJson(text)) { vm.toast(it) }
@@ -238,9 +280,9 @@ private fun NesthavenRoot(vm: AppViewModel, activity: FragmentActivity) {
             importLauncher.launch(arrayOf("application/json", "text/csv", "text/plain", "*/*"))
         },
         onExportPdf = {
-            exportPdfLauncher.launch(
-                "nesthaven-${state.selectedChild?.name ?: "baby"}-summary.pdf"
-            )
+            val safeName = (state.selectedChild?.name ?: "baby")
+                .replace(Regex("[^A-Za-z0-9 _-]"), "").trim().ifBlank { "baby" }
+            exportPdfLauncher.launch("nesthaven-$safeName-summary.pdf")
         },
         onPurchase = { vm.billing.purchase(activity, it) },
         onRestore = {
@@ -264,6 +306,23 @@ private fun NesthavenRoot(vm: AppViewModel, activity: FragmentActivity) {
         },
         onRequestNotifications = {
             notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        },
+        onSetReminder = { enabled, hours -> vm.setReminder(enabled, hours) },
+        onSetAppLock = { enabled ->
+            if (!enabled) {
+                vm.updateSettings { it.copy(appLock = false) }
+            } else {
+                val authenticators = BiometricManager.Authenticators.BIOMETRIC_WEAK or
+                    BiometricManager.Authenticators.DEVICE_CREDENTIAL
+                val canAuth = BiometricManager.from(activity).canAuthenticate(authenticators)
+                if (canAuth == BiometricManager.BIOMETRIC_SUCCESS) {
+                    vm.updateSettings { it.copy(appLock = true) }
+                } else {
+                    vm.toast(
+                        "Set a device PIN or fingerprint first — app lock needs one to unlock."
+                    )
+                }
+            }
         }
     )
 
@@ -274,13 +333,17 @@ private fun NesthavenRoot(vm: AppViewModel, activity: FragmentActivity) {
         return
     }
 
-    if (state.settings.appLock && !unlocked) {
-        LockScreen(onUnlockRequest = {
-            promptBiometric(activity) { success -> if (success) unlocked = true }
-        })
-        LaunchedEffect(Unit) {
-            promptBiometric(activity) { success -> if (success) unlocked = true }
+    fun requestUnlock() {
+        if (prompting) return
+        prompting = true
+        promptBiometric(activity) { success ->
+            prompting = false
+            if (success) unlocked = true
         }
+    }
+    if (state.settings.appLock && !unlocked) {
+        LockScreen(onUnlockRequest = { requestUnlock() })
+        LaunchedEffect(Unit) { requestUnlock() }
         return
     }
 

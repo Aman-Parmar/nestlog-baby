@@ -65,7 +65,7 @@ import java.time.format.DateTimeFormatter
 @Composable
 fun rememberNow(tickMs: Long = 30_000L): Long {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(tickMs) {
         while (true) {
             delay(tickMs)
             now = System.currentTimeMillis()
@@ -113,7 +113,7 @@ fun ChildHeader(state: UiState, actions: Actions) {
                         leadingIcon = {
                             Box(
                                 Modifier.size(10.dp).clip(CircleShape)
-                                    .background(ChildColors[c.colorIndex % ChildColors.size])
+                                    .background(ChildColors[((c.colorIndex % ChildColors.size) + ChildColors.size) % ChildColors.size])
                             )
                         }
                     )
@@ -131,10 +131,14 @@ fun ChildHeader(state: UiState, actions: Actions) {
 }
 
 @Composable
-fun TodayScreen(state: UiState, actions: Actions, nowMs: Long = rememberNow()) {
+fun TodayScreen(
+    state: UiState,
+    actions: Actions,
+    nowMs: Long = rememberNow(if (state.entries.any { it.isRunning }) 1_000L else 30_000L)
+) {
     val child = state.selectedChild
     val zone = ZoneId.systemDefault()
-    val today = LocalDate.now(zone)
+    val today = Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDate()
     val from = Logic.dayStartMs(today, zone)
     val to = Logic.dayStartMs(today.plusDays(1), zone)
     val totals = Logic.totals(state.entries, from, to, nowMs)
@@ -351,10 +355,15 @@ fun EntryRow(entry: EntryData, state: UiState, nowMs: Long, actions: Actions) {
 }
 
 @Composable
-fun TimelineScreen(state: UiState, actions: Actions, nowMs: Long = rememberNow(), initialDayOffset: Long = 0L) {
+fun TimelineScreen(
+    state: UiState,
+    actions: Actions,
+    nowMs: Long = rememberNow(if (state.entries.any { it.isRunning }) 1_000L else 30_000L),
+    initialDayOffset: Long = 0L
+) {
     var dayOffset by remember { mutableStateOf(initialDayOffset) }
     val zone = ZoneId.systemDefault()
-    val date = LocalDate.now(zone).minusDays(dayOffset)
+    val date = Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDate().minusDays(dayOffset)
     val from = Logic.dayStartMs(date, zone)
     val to = Logic.dayStartMs(date.plusDays(1), zone)
     val dayEntries = state.entries
@@ -421,7 +430,7 @@ fun ChartsScreen(state: UiState, actions: Actions, nowMs: Long = rememberNow()) 
             Spacer(Modifier.height(14.dp))
             // Free preview with real data: today's totals are always free.
             val zone = ZoneId.systemDefault()
-            val series = Logic.dailySeries(state.entries, LocalDate.now(zone), 7, zone, nowMs)
+            val series = Logic.dailySeries(state.entries, Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDate(), 7, zone, nowMs)
             SectionCard(title = "Feeds, last 7 days (preview)") {
                 BarChart(
                     values = series.map { it.totals.feeds.toFloat() },
@@ -437,7 +446,7 @@ fun ChartsScreen(state: UiState, actions: Actions, nowMs: Long = rememberNow()) 
     var days by remember { mutableStateOf(7) }
     var metric by remember { mutableStateOf("Feeds") }
     val zone = ZoneId.systemDefault()
-    val series = Logic.dailySeries(state.entries, LocalDate.now(zone), days, zone, nowMs)
+    val series = Logic.dailySeries(state.entries, Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDate(), days, zone, nowMs)
     val values: List<Float> = when (metric) {
         "Sleep" -> series.map { (it.totals.sleepMs / 3600_000f) }
         "Diapers" -> series.map { it.totals.diapers.toFloat() }
@@ -516,16 +525,9 @@ fun ChartsScreen(state: UiState, actions: Actions, nowMs: Long = rememberNow()) 
 
 @Composable
 fun GrowthScreen(state: UiState, actions: Actions) {
-    if (!state.isPro) {
-        Column(Modifier.fillMaxSize().padding(16.dp)) {
-            ProTeaser(
-                title = "Growth log & milestones",
-                body = "Pro adds weight, height and head-circumference charts plus a gentle milestones checklist you tick off in your own time.",
-                actions = actions
-            )
-        }
-        return
-    }
+    // Existing growth/milestone records stay readable if Pro lapses (data is
+    // never locked); only adding/ticking new ones is a Pro feature.
+    val canEdit = state.isPro
     var metric by remember { mutableStateOf("Weight") }
     val growth = state.growth.sortedBy { it.atMs }
     val values: List<Float> = when (metric) {
@@ -544,13 +546,22 @@ fun GrowthScreen(state: UiState, actions: Actions) {
         contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        if (!canEdit) {
+            item {
+                ProTeaser(
+                    title = "Growth log & milestones",
+                    body = "Pro adds new weight, height and head-circumference entries plus the milestones checklist. Anything already logged stays readable below, free forever.",
+                    actions = actions
+                )
+            }
+        }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("Weight", "Height", "Head").forEach { m ->
                     FilterChip(selected = metric == m, onClick = { metric = m }, label = { Text(m) })
                 }
                 Spacer(Modifier.weight(1f))
-                Button(onClick = actions.onAddGrowthClick) {
+                Button(onClick = if (canEdit) actions.onAddGrowthClick else actions.onOpenPaywall) {
                     Icon(Icons.Filled.Add, contentDescription = null, Modifier.size(18.dp))
                     Spacer(Modifier.width(4.dp))
                     Text("Add")
@@ -614,12 +625,15 @@ fun GrowthScreen(state: UiState, actions: Actions) {
                     val doneAt = state.milestonesDone[milestone.key]
                     Row(
                         Modifier.fillMaxWidth()
-                            .clickable { actions.onToggleMilestone(milestone.key, doneAt == null) }
+                            .clickable(enabled = canEdit) {
+                                actions.onToggleMilestone(milestone.key, doneAt == null)
+                            }
                             .padding(vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Checkbox(
                             checked = doneAt != null,
+                            enabled = canEdit,
                             onCheckedChange = { actions.onToggleMilestone(milestone.key, it) }
                         )
                         Column(Modifier.weight(1f)) {
@@ -774,7 +788,7 @@ fun PaywallScreen(state: UiState, actions: Actions) {
                             Text(periodLabel, style = MaterialTheme.typography.bodyLarge)
                             if (productId == Products.ANNUAL) {
                                 Text(
-                                    "Best value — about $3.33/month",
+                                    "Best value",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -792,8 +806,9 @@ fun PaywallScreen(state: UiState, actions: Actions) {
                 Text(
                     "Subscriptions renew automatically unless cancelled in Google Play at least " +
                         "24 hours before the period ends. The 7-day trial converts to the annual " +
-                        "plan unless cancelled during the trial. Prices shown are from Google Play " +
-                        "for your country; taxes may apply. Lifetime is a one-time purchase.",
+                        "plan unless cancelled during the trial. Prices come from Google Play for " +
+                        "your country (US list prices are shown until Play prices load); taxes " +
+                        "may apply. Lifetime is a one-time purchase.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -824,7 +839,7 @@ fun MoreScreen(state: UiState, actions: Actions) {
                     ) {
                         Box(
                             Modifier.size(14.dp).clip(CircleShape)
-                                .background(ChildColors[child.colorIndex % ChildColors.size])
+                                .background(ChildColors[((child.colorIndex % ChildColors.size) + ChildColors.size) % ChildColors.size])
                         )
                         Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
@@ -881,7 +896,7 @@ fun MoreScreen(state: UiState, actions: Actions) {
                     subtitle = "A gentle nudge if no feed is logged for a while.",
                     checked = settings.reminderEnabled
                 ) { v ->
-                    actions.onUpdateSettings { it.copy(reminderEnabled = v) }
+                    actions.onSetReminder(v, settings.reminderHours)
                     if (v) actions.onRequestNotifications()
                 }
                 if (settings.reminderEnabled) {
@@ -889,9 +904,7 @@ fun MoreScreen(state: UiState, actions: Actions) {
                         listOf(2f, 3f, 4f).forEach { hours ->
                             FilterChip(
                                 selected = settings.reminderHours == hours,
-                                onClick = {
-                                    actions.onUpdateSettings { it.copy(reminderHours = hours) }
-                                },
+                                onClick = { actions.onSetReminder(true, hours) },
                                 label = { Text("after ${hours.toInt()}h") }
                             )
                         }
@@ -902,7 +915,7 @@ fun MoreScreen(state: UiState, actions: Actions) {
                     title = "App lock (biometric)",
                     subtitle = "Require fingerprint/face or device PIN to open Nesthaven.",
                     checked = settings.appLock
-                ) { v -> actions.onUpdateSettings { it.copy(appLock = v) } }
+                ) { v -> actions.onSetAppLock(v) }
             }
         }
         item {
@@ -1043,7 +1056,7 @@ fun OnboardingScreen(state: UiState, actions: Actions) {
             SectionCard(title = "Who are we logging for?") {
                 androidx.compose.material3.OutlinedTextField(
                     value = name,
-                    onValueChange = { name = it },
+                    onValueChange = { name = it.take(60) },
                     label = { Text("Baby's name") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()

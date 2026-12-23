@@ -36,10 +36,17 @@ import com.google.common.util.concurrent.ListenableFuture
 
 /** Sends a log event to the phone as a unique DataItem (queued until reconnect). */
 object WearLogSender {
-    fun send(context: Context, type: String, subtype: String = "", amountMl: Double? = null) {
+    fun send(
+        context: Context,
+        type: String,
+        subtype: String = "",
+        amountMl: Double? = null,
+        childId: Long = 0
+    ) {
         val ts = System.currentTimeMillis()
-        val payload = "$type|$subtype|${amountMl?.toString() ?: ""}|$ts"
-        val request = PutDataMapRequest.create("/nesthaven/log/$ts-$type").apply {
+        val eventId = java.util.UUID.randomUUID().toString()
+        val payload = "$type|$subtype|${amountMl?.toString() ?: ""}|$ts|$childId|$eventId"
+        val request = PutDataMapRequest.create("/nesthaven/log/$eventId").apply {
             dataMap.putString("payload", payload)
             dataMap.putLong("ts", ts)
         }.asPutDataRequest().setUrgent()
@@ -69,10 +76,17 @@ class WearListenerService : WearableListenerService() {
                 WearCache.write(
                     context = applicationContext,
                     childName = map.getString("childName") ?: "Nesthaven",
+                    childId = map.getLong("childId"),
                     lastFeedMs = map.getLong("lastFeedMs"),
                     lastDiaperMs = map.getLong("lastDiaperMs"),
                     sleepingSinceMs = map.getLong("sleepingSinceMs"),
-                    pro = map.getBoolean("pro")
+                    pro = map.getBoolean("pro"),
+                    breastRunningSinceMs = map.getLong("breastRunningSinceMs"),
+                    breastSide = map.getString("breastSide") ?: "L",
+                    pumpRunningSinceMs = map.getLong("pumpRunningSinceMs"),
+                    tummyRunningSinceMs = map.getLong("tummyRunningSinceMs"),
+                    lastBottleMl = map.getDouble("lastBottleMl", 120.0),
+                    imperial = map.getBoolean("imperial")
                 )
                 requestTileAndComplicationUpdate(applicationContext)
             }

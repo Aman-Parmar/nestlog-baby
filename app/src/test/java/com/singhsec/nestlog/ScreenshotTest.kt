@@ -82,17 +82,17 @@ class ScreenshotTest {
 
     @Test fun today() {
         val state = Demo.state(pro = true)
-        capture("02-today") { Screen(state) { TodayScreen(state, Actions()) } }
+        capture("02-today") { Screen(state) { TodayScreen(state, Actions(), nowMs = Demo.nowMs()) } }
     }
 
     @Test fun timeline() {
         val state = Demo.state(pro = true)
-        capture("03-timeline") { Screen(state) { TimelineScreen(state, Actions(), initialDayOffset = 1L) } }
+        capture("03-timeline") { Screen(state) { TimelineScreen(state, Actions(), nowMs = Demo.nowMs(), initialDayOffset = 1L) } }
     }
 
     @Test fun charts() {
         val state = Demo.state(pro = true)
-        capture("04-charts") { Screen(state) { ChartsScreen(state, Actions()) } }
+        capture("04-charts") { Screen(state) { ChartsScreen(state, Actions(), nowMs = Demo.nowMs()) } }
     }
 
     @Test fun growth() {
@@ -112,6 +112,6 @@ class ScreenshotTest {
 
     @Test fun todayDark() {
         val state = Demo.state(pro = true, dark = true)
-        capture("08-today-dark") { Screen(state) { TodayScreen(state, Actions()) } }
+        capture("08-today-dark") { Screen(state) { TodayScreen(state, Actions(), nowMs = Demo.nowMs()) } }
     }
 }

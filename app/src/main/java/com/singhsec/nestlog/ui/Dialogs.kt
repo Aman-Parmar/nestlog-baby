@@ -20,7 +20,10 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.SelectableDates
+import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
@@ -52,7 +55,17 @@ fun BirthDatePicker(
 ) {
     val initialMillis = LocalDate.ofEpochDay(initialEpochDay)
         .atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
-    val pickerState = rememberDatePickerState(initialSelectedDateMillis = initialMillis)
+    val todayUtcMillis = LocalDate.now(ZoneOffset.UTC)
+        .atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+    val pickerState = rememberDatePickerState(
+        initialSelectedDateMillis = minOf(initialMillis, todayUtcMillis),
+        selectableDates = object : SelectableDates {
+            override fun isSelectableDate(utcTimeMillis: Long): Boolean =
+                utcTimeMillis <= todayUtcMillis
+            override fun isSelectableYear(year: Int): Boolean =
+                year <= LocalDate.now().year
+        }
+    )
     DatePickerDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
@@ -66,6 +79,48 @@ fun BirthDatePicker(
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
     ) {
         DatePicker(state = pickerState)
+    }
+}
+
+/** Full date + time picker for editing an entry's start/end. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DateTimePickerDialog(
+    initialMs: Long,
+    title: String,
+    onDismiss: () -> Unit,
+    onPick: (Long) -> Unit
+) {
+    val zone = ZoneId.systemDefault()
+    val initial = Instant.ofEpochMilli(initialMs).atZone(zone)
+    var pickedDay by remember { mutableStateOf<Long?>(null) }
+    val day = pickedDay
+    if (day == null) {
+        BirthDatePicker(
+            initialEpochDay = initial.toLocalDate().toEpochDay(),
+            onDismiss = onDismiss,
+            onPick = { pickedDay = it }
+        )
+    } else {
+        val timeState = rememberTimePickerState(
+            initialHour = initial.hour,
+            initialMinute = initial.minute,
+            is24Hour = false
+        )
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text(title) },
+            text = { TimePicker(state = timeState) },
+            confirmButton = {
+                TextButton(onClick = {
+                    val picked = LocalDate.ofEpochDay(day)
+                        .atTime(timeState.hour, timeState.minute)
+                        .atZone(zone).toInstant().toEpochMilli()
+                    onPick(picked)
+                }) { Text("OK") }
+            },
+            dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        )
     }
 }
 
@@ -92,13 +147,22 @@ fun LogDialog(
     var note by remember { mutableStateOf("") }
     var tempText by remember { mutableStateOf(if (imperial) "98.6" else "37.0") }
     var manualMinutes by remember { mutableStateOf(60) }
-    val now = System.currentTimeMillis()
+    val alreadyRunning = type.isTimer && state.entries.any { it.type == type && it.isRunning }
+    val tempC = tempText.toDoubleOrNull()?.let { if (imperial) Logic.fToC(it) else it }
+    val tempValid = type != EntryType.TEMP || (tempC != null && tempC in 30.0..45.0)
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Log ${type.label.lowercase()}") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (alreadyRunning) {
+                    Text(
+                        "${type.label} is already running — stop it from the Today tab first.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
                 when (type) {
                     EntryType.BREAST -> {
                         Text(
@@ -109,10 +173,12 @@ fun LogDialog(
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Button(
                                 onClick = { onStartTimer(type, "L"); onDismiss() },
+                                enabled = !alreadyRunning,
                                 modifier = Modifier.weight(1f)
                             ) { Text("Start left") }
                             Button(
                                 onClick = { onStartTimer(type, "R"); onDismiss() },
+                                enabled = !alreadyRunning,
                                 modifier = Modifier.weight(1f)
                             ) { Text("Start right") }
                         }
@@ -156,6 +222,7 @@ fun LogDialog(
                     EntryType.SLEEP -> {
                         Button(
                             onClick = { onStartTimer(type, null); onDismiss() },
+                            enabled = !alreadyRunning,
                             modifier = Modifier.fillMaxWidth()
                         ) { Text("Start sleep timer") }
                         Text(
@@ -176,8 +243,8 @@ fun LogDialog(
                                 onLog(
                                     EntryData(
                                         childId = child.id, type = type,
-                                        startMs = now - manualMinutes * 60_000L,
-                                        endMs = now, note = note
+                                        startMs = System.currentTimeMillis() - manualMinutes * 60_000L,
+                                        endMs = System.currentTimeMillis(), note = note
                                     )
                                 )
                                 onDismiss()
@@ -188,6 +255,7 @@ fun LogDialog(
                     EntryType.PUMP, EntryType.TUMMY -> {
                         Button(
                             onClick = { onStartTimer(type, null); onDismiss() },
+                            enabled = !alreadyRunning,
                             modifier = Modifier.fillMaxWidth()
                         ) { Text("Start timer") }
                         if (type == EntryType.PUMP) {
@@ -209,7 +277,7 @@ fun LogDialog(
                     }
                     EntryType.SOLIDS -> {
                         OutlinedTextField(
-                            value = note, onValueChange = { note = it },
+                            value = note, onValueChange = { note = it.take(500) },
                             label = { Text("What did they try?") },
                             placeholder = { Text("e.g. sweet potato") },
                             singleLine = true, modifier = Modifier.fillMaxWidth()
@@ -222,6 +290,14 @@ fun LogDialog(
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             singleLine = true, modifier = Modifier.fillMaxWidth()
                         )
+                        if (!tempValid) {
+                            Text(
+                                if (imperial) "Enter a reading between 86°F and 113°F."
+                                else "Enter a reading between 30°C and 45°C.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
                         Text(
                             "Logged for your records only. Nesthaven does not interpret readings.",
                             style = MaterialTheme.typography.bodyMedium,
@@ -230,7 +306,7 @@ fun LogDialog(
                     }
                     EntryType.NOTE -> {
                         OutlinedTextField(
-                            value = note, onValueChange = { note = it },
+                            value = note, onValueChange = { note = it.take(500) },
                             label = { Text("Note") },
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -241,7 +317,7 @@ fun LogDialog(
                     type != EntryType.PUMP && type != EntryType.TUMMY
                 ) {
                     OutlinedTextField(
-                        value = note, onValueChange = { note = it },
+                        value = note, onValueChange = { note = it.take(500) },
                         label = { Text("Note (optional)") },
                         singleLine = true, modifier = Modifier.fillMaxWidth()
                     )
@@ -253,12 +329,10 @@ fun LogDialog(
                 type == EntryType.SOLIDS || type == EntryType.TEMP ||
                 type == EntryType.NOTE || type == EntryType.PUMP
             ) {
-                Button(onClick = {
-                    val tempC = if (type == EntryType.TEMP) {
-                        tempText.toDoubleOrNull()?.let {
-                            if (imperial) Logic.fToC(it) else it
-                        }
-                    } else null
+                Button(
+                    enabled = tempValid,
+                    onClick = {
+                    val now = System.currentTimeMillis()
                     onLog(
                         EntryData(
                             childId = child.id, type = type, startMs = now,
@@ -267,11 +341,12 @@ fun LogDialog(
                                 amountMl
                             } else null,
                             subtype = subtype.ifBlank { null },
-                            note = note, tempC = tempC
+                            note = note, tempC = if (type == EntryType.TEMP) tempC else null
                         )
                     )
                     onDismiss()
-                }) { Text("Save") }
+                    }
+                ) { Text("Save") }
             }
         },
         dismissButton = {
@@ -288,14 +363,42 @@ fun EditEntryDialog(
     onSave: (EntryData) -> Unit,
     onDelete: (EntryData) -> Unit
 ) {
+    val imperial = state.settings.imperial
     var note by remember { mutableStateOf(entry.note) }
     var subtype by remember { mutableStateOf(entry.subtype ?: "") }
+    var side by remember { mutableStateOf(entry.side ?: "L") }
     var startMs by remember { mutableLongStateOf(entry.startMs) }
     var endMs by remember { mutableStateOf(entry.endMs) }
     var amountText by remember {
-        mutableStateOf(entry.amountMl?.let { it.toInt().toString() } ?: "")
+        mutableStateOf(
+            entry.amountMl?.let {
+                if (imperial) "%.1f".format(Logic.mlToOz(it)) else it.toInt().toString()
+            } ?: ""
+        )
     }
+    var tempText by remember {
+        mutableStateOf(
+            entry.tempC?.let {
+                if (imperial) "%.1f".format(Logic.cToF(it)) else "%.1f".format(it)
+            } ?: ""
+        )
+    }
+    var pickingStart by remember { mutableStateOf(false) }
+    var pickingEnd by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf(false) }
     val zone = ZoneId.systemDefault()
+    val now = System.currentTimeMillis()
+    val amountMl = amountText.toDoubleOrNull()?.let {
+        if (imperial) Logic.ozToMl(it) else it
+    }
+    val amountValid = entry.type !in setOf(EntryType.BOTTLE, EntryType.PUMP) ||
+        amountText.isBlank() || (amountMl != null && amountMl in 0.0..2000.0)
+    val tempC = tempText.toDoubleOrNull()?.let { if (imperial) Logic.fToC(it) else it }
+    val tempValid = entry.type != EntryType.TEMP ||
+        tempText.isBlank() || (tempC != null && tempC in 30.0..45.0)
+    val timesValid = startMs <= now + 5 * 60_000L &&
+        (endMs == null || (endMs!! >= startMs && endMs!! <= now + 5 * 60_000L))
+    val valid = amountValid && tempValid && timesValid
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -303,23 +406,27 @@ fun EditEntryDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    "Started ${Logic.timeLabel(startMs, zone)}" +
+                    "Started ${Logic.dateLabel(java.time.Instant.ofEpochMilli(startMs).atZone(zone).toLocalDate())} " +
+                        Logic.timeLabel(startMs, zone) +
                         (endMs?.let { " · ended ${Logic.timeLabel(it, zone)}" } ?: " · running"),
                     style = MaterialTheme.typography.bodyLarge
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { pickingStart = true }) { Text("Start date/time") }
+                    if (endMs != null) {
+                        OutlinedButton(onClick = { pickingEnd = true }) { Text("End date/time") }
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { startMs -= 5 * 60_000L }) { Text("Start −5m") }
                     OutlinedButton(onClick = { startMs += 5 * 60_000L }) { Text("Start +5m") }
                 }
-                if (endMs != null) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = { endMs = (endMs ?: startMs) - 5 * 60_000L }) {
-                            Text("End −5m")
-                        }
-                        OutlinedButton(onClick = { endMs = (endMs ?: startMs) + 5 * 60_000L }) {
-                            Text("End +5m")
-                        }
-                    }
+                if (!timesValid) {
+                    Text(
+                        "End must be after start, and times can't be in the future.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error
+                    )
                 }
                 if (entry.type == EntryType.DIAPER) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -333,41 +440,108 @@ fun EditEntryDialog(
                             }
                     }
                 }
+                if (entry.type == EntryType.BOTTLE) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("breastmilk" to "Breast milk", "formula" to "Formula")
+                            .forEach { (value, label) ->
+                                FilterChip(
+                                    selected = subtype == value,
+                                    onClick = { subtype = value },
+                                    label = { Text(label) }
+                                )
+                            }
+                    }
+                }
+                if (entry.type == EntryType.BREAST) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("L" to "Left", "R" to "Right").forEach { (value, label) ->
+                            FilterChip(
+                                selected = side == value,
+                                onClick = { side = value },
+                                label = { Text(label) }
+                            )
+                        }
+                    }
+                }
                 if (entry.type == EntryType.BOTTLE || entry.type == EntryType.PUMP) {
                     OutlinedTextField(
                         value = amountText, onValueChange = { amountText = it },
-                        label = { Text("Amount (ml)") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        label = { Text(if (imperial) "Amount (oz)" else "Amount (ml)") },
+                        isError = !amountValid,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        singleLine = true, modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                if (entry.type == EntryType.TEMP) {
+                    OutlinedTextField(
+                        value = tempText, onValueChange = { tempText = it },
+                        label = { Text(if (imperial) "Temperature °F" else "Temperature °C") },
+                        isError = !tempValid,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true, modifier = Modifier.fillMaxWidth()
                     )
                 }
                 OutlinedTextField(
-                    value = note, onValueChange = { note = it },
+                    value = note, onValueChange = { note = it.take(500) },
                     label = { Text("Note") },
                     modifier = Modifier.fillMaxWidth()
                 )
-                TextButton(onClick = { onDelete(entry); onDismiss() }) {
+                TextButton(onClick = { confirmDelete = true }) {
                     Text("Delete this entry", color = MaterialTheme.colorScheme.error)
                 }
             }
         },
         confirmButton = {
-            Button(onClick = {
-                onSave(
-                    entry.copy(
-                        startMs = startMs,
-                        endMs = endMs,
-                        subtype = subtype.ifBlank { entry.subtype },
-                        amountMl = amountText.toDoubleOrNull() ?: entry.amountMl,
-                        note = note
+            Button(
+                enabled = valid,
+                onClick = {
+                    onSave(
+                        entry.copy(
+                            startMs = startMs,
+                            endMs = endMs,
+                            side = if (entry.type == EntryType.BREAST) side else entry.side,
+                            subtype = subtype.ifBlank { entry.subtype },
+                            amountMl = if (amountText.isBlank()) entry.amountMl else amountMl,
+                            tempC = if (entry.type == EntryType.TEMP && tempText.isNotBlank()) {
+                                tempC
+                            } else entry.tempC,
+                            note = note
+                        )
                     )
-                )
-                onDismiss()
-            }) { Text("Save") }
+                    onDismiss()
+                }
+            ) { Text("Save") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
     )
+    if (pickingStart) {
+        DateTimePickerDialog(
+            initialMs = startMs,
+            title = "Start time",
+            onDismiss = { pickingStart = false },
+            onPick = { startMs = it; pickingStart = false }
+        )
+    }
+    if (pickingEnd && endMs != null) {
+        DateTimePickerDialog(
+            initialMs = endMs!!,
+            title = "End time",
+            onDismiss = { pickingEnd = false },
+            onPick = { endMs = it; pickingEnd = false }
+        )
+    }
+    if (confirmDelete) {
+        ConfirmDialog(
+            title = "Delete this entry?",
+            body = "This removes the ${entry.type.label.lowercase()} entry from the log. " +
+                "This cannot be undone.",
+            confirmLabel = "Delete",
+            onDismiss = { confirmDelete = false },
+            onConfirm = { onDelete(entry); onDismiss() }
+        )
+    }
 }
+
 
 @Composable
 fun ChildDialog(
@@ -386,7 +560,7 @@ fun ChildDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
-                    value = name, onValueChange = { name = it },
+                    value = name, onValueChange = { name = it.take(60) },
                     label = { Text("Name") }, singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -423,6 +597,16 @@ fun GrowthDialog(
     var weight by remember { mutableStateOf("") }
     var height by remember { mutableStateOf("") }
     var head by remember { mutableStateOf("") }
+    var measuredDay by remember { mutableLongStateOf(LocalDate.now().toEpochDay()) }
+    var showDatePicker by remember { mutableStateOf(false) }
+    val weightKg = weight.toDoubleOrNull()?.let { if (imperial) Logic.lbToKg(it) else it }
+    val heightCm = height.toDoubleOrNull()?.let { if (imperial) Logic.inToCm(it) else it }
+    val headCm = head.toDoubleOrNull()?.let { if (imperial) Logic.inToCm(it) else it }
+    val anyFilled = weight.isNotBlank() || height.isNotBlank() || head.isNotBlank()
+    val valid = anyFilled &&
+        (weight.isBlank() || (weightKg != null && weightKg in 0.2..100.0)) &&
+        (height.isBlank() || (heightCm != null && heightCm in 10.0..250.0)) &&
+        (head.isBlank() || (headCm != null && headCm in 10.0..100.0))
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Add measurement") },
@@ -446,6 +630,17 @@ fun GrowthDialog(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true, modifier = Modifier.fillMaxWidth()
                 )
+                OutlinedButton(
+                    onClick = { showDatePicker = true },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Measured ${LocalDate.ofEpochDay(measuredDay)}") }
+                if (!valid) {
+                    Text(
+                        "Fill at least one measurement with a plausible value.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
                 Text(
                     "Fill any you measured. Stored on this phone only.",
                     style = MaterialTheme.typography.bodyMedium,
@@ -454,27 +649,38 @@ fun GrowthDialog(
             }
         },
         confirmButton = {
-            Button(onClick = {
-                onSave(
-                    GrowthData(
-                        childId = child.id,
-                        atMs = System.currentTimeMillis(),
-                        weightKg = weight.toDoubleOrNull()?.let {
-                            if (imperial) Logic.lbToKg(it) else it
-                        },
-                        heightCm = height.toDoubleOrNull()?.let {
-                            if (imperial) Logic.inToCm(it) else it
-                        },
-                        headCm = head.toDoubleOrNull()?.let {
-                            if (imperial) Logic.inToCm(it) else it
-                        }
+            Button(
+                enabled = valid,
+                onClick = {
+                    val zone = ZoneId.systemDefault()
+                    val atMs = if (measuredDay == LocalDate.now().toEpochDay()) {
+                        System.currentTimeMillis()
+                    } else {
+                        LocalDate.ofEpochDay(measuredDay).atTime(12, 0)
+                            .atZone(zone).toInstant().toEpochMilli()
+                    }
+                    onSave(
+                        GrowthData(
+                            childId = child.id,
+                            atMs = atMs,
+                            weightKg = weightKg,
+                            heightCm = heightCm,
+                            headCm = headCm
+                        )
                     )
-                )
-                onDismiss()
-            }) { Text("Save") }
+                    onDismiss()
+                }
+            ) { Text("Save") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
     )
+    if (showDatePicker) {
+        BirthDatePicker(
+            initialEpochDay = measuredDay,
+            onDismiss = { showDatePicker = false },
+            onPick = { measuredDay = it; showDatePicker = false }
+        )
+    }
 }
 
 @Composable

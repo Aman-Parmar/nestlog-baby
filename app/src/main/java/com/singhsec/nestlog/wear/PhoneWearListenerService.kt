@@ -131,14 +131,15 @@ class PhoneWearListenerService : WearableListenerService() {
                 type in setOf(EntryType.PUMP, EntryType.TUMMY, EntryType.SOLIDS)
             ) return
             val dao = NesthavenDb.get(context).dao()
-            if (eventId != null && dao.entryBySource("watch:$eventId") != null) {
+            val kind = parts.getOrNull(6)?.takeIf { it == "widget" } ?: "watch"
+            if (eventId != null && dao.entryBySource("$kind:$eventId") != null) {
                 return // redelivery after process death; already logged
             }
             val children = dao.children()
             val child = children.firstOrNull { it.id == pinnedChildId }
                 ?: children.firstOrNull { it.id == settings.selectedChildId }
                 ?: children.firstOrNull() ?: return
-            val source = if (eventId != null) "watch:$eventId" else "watch"
+            val source = if (eventId != null) "$kind:$eventId" else kind
 
             if (type.isTimer) {
                 val running = dao.runningEntries(child.id)

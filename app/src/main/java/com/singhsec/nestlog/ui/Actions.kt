@@ -30,7 +30,9 @@ data class Actions(
     val onRenameChild: (ChildData) -> Unit = {},
     val onDeleteChild: (ChildData) -> Unit = {},
     val onOpenUrl: (String) -> Unit = {},
-    val onRequestNotifications: () -> Unit = {}
+    val onRequestNotifications: () -> Unit = {},
+    val onSetReminder: (Boolean, Float) -> Unit = { _, _ -> },
+    val onSetAppLock: (Boolean) -> Unit = {}
 )
 
 object Links {

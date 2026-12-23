@@ -11,6 +11,12 @@ import java.time.ZoneId
 
 /** Realistic seeded state for screenshot tests. Not used in production flows. */
 object Demo {
+    /** Fixed "now" (today 18:30 local) so screenshots are deterministic. */
+    fun nowMs(): Long {
+        val zone = ZoneId.systemDefault()
+        return LocalDate.now(zone).atTime(18, 30).atZone(zone).toInstant().toEpochMilli()
+    }
+
     fun state(pro: Boolean = true, dark: Boolean = false): UiState {
         val zone = ZoneId.systemDefault()
         val today = LocalDate.now(zone)
@@ -55,8 +61,10 @@ object Demo {
             add(EntryType.BREAST, at(d, 19, 0), at(d, 19, 16), side = "L", left = 10 * 60_000, right = 6 * 60_000)
             add(EntryType.PUMP, at(d, 20, 0), at(d, 20, 15), amount = 90.0)
         }
-        val now = System.currentTimeMillis()
-        val visible = entries.filter { it.startMs <= now }
+        val now = nowMs()
+        val visible = entries.filter {
+            it.startMs <= now && (it.endMs == null || it.endMs <= now)
+        }
         return UiState(
             loaded = true,
             settings = AppSettings(
