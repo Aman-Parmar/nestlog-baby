@@ -1,0 +1,246 @@
+package com.singhsec.nestlog.billing
+
+import android.app.Activity
+import android.content.Context
+import com.android.billingclient.api.AcknowledgePurchaseParams
+import com.android.billingclient.api.BillingClient
+import com.android.billingclient.api.BillingClientStateListener
+import com.android.billingclient.api.BillingFlowParams
+import com.android.billingclient.api.BillingResult
+import com.android.billingclient.api.PendingPurchasesParams
+import com.android.billingclient.api.ProductDetails
+import com.android.billingclient.api.Purchase
+import com.android.billingclient.api.PurchasesUpdatedListener
+import com.android.billingclient.api.QueryProductDetailsParams
+import com.android.billingclient.api.QueryPurchasesParams
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
+
+/**
+ * Play Billing 8. Products (create in Play Console, see docs/play/BILLING.md):
+ *  - nesthaven_pro_monthly  subscription, base plan monthly, $6.99
+ *  - nesthaven_pro_annual   subscription, base plan annual, $39.99, 7-day trial offer
+ *  - nesthaven_pro_lifetime one-time, $79.99
+ * Prices shown in UI always come from Play at runtime.
+ */
+object Products {
+    const val MONTHLY = "nesthaven_pro_monthly"
+    const val ANNUAL = "nesthaven_pro_annual"
+    const val LIFETIME = "nesthaven_pro_lifetime"
+    val SUBS = listOf(MONTHLY, ANNUAL)
+    val ALL = listOf(MONTHLY, ANNUAL, LIFETIME)
+}
+
+data class OfferInfo(
+    val productId: String,
+    val title: String,
+    val priceLabel: String,
+    val periodLabel: String,
+    val hasTrial: Boolean,
+    val offerToken: String?
+)
+
+data class BillingState(
+    val connected: Boolean = false,
+    val isPro: Boolean = false,
+    val offers: List<OfferInfo> = emptyList(),
+    val message: String? = null
+)
+
+class BillingManager(context: Context) : PurchasesUpdatedListener {
+    private val scope = CoroutineScope(Dispatchers.Main)
+    private val _state = MutableStateFlow(BillingState())
+    val state: StateFlow<BillingState> = _state
+
+    private var productDetails: Map<String, ProductDetails> = emptyMap()
+
+    private val client: BillingClient = BillingClient.newBuilder(context.applicationContext)
+        .setListener(this)
+        .enablePendingPurchases(
+            PendingPurchasesParams.newBuilder().enableOneTimeProducts().build()
+        )
+        .build()
+
+    fun start() {
+        if (client.isReady) {
+            scope.launch { refresh() }
+            return
+        }
+        client.startConnection(object : BillingClientStateListener {
+            override fun onBillingSetupFinished(result: BillingResult) {
+                if (result.responseCode == BillingClient.BillingResponseCode.OK) {
+                    _state.value = _state.value.copy(connected = true)
+                    scope.launch { refresh() }
+                } else {
+                    _state.value = _state.value.copy(
+                        connected = false,
+                        message = "Google Play billing is unavailable right now."
+                    )
+                }
+            }
+
+            override fun onBillingServiceDisconnected() {
+                _state.value = _state.value.copy(connected = false)
+            }
+        })
+    }
+
+    suspend fun refresh() {
+        queryProducts()
+        queryEntitlement()
+    }
+
+    private suspend fun queryProducts() {
+        val subsParams = QueryProductDetailsParams.newBuilder()
+            .setProductList(
+                Products.SUBS.map {
+                    QueryProductDetailsParams.Product.newBuilder()
+                        .setProductId(it)
+                        .setProductType(BillingClient.ProductType.SUBS)
+                        .build()
+                }
+            ).build()
+        val inappParams = QueryProductDetailsParams.newBuilder()
+            .setProductList(
+                listOf(
+                    QueryProductDetailsParams.Product.newBuilder()
+                        .setProductId(Products.LIFETIME)
+                        .setProductType(BillingClient.ProductType.INAPP)
+                        .build()
+                )
+            ).build()
+        val found = mutableMapOf<String, ProductDetails>()
+        queryProductDetails(subsParams).forEach { found[it.productId] = it }
+        queryProductDetails(inappParams).forEach { found[it.productId] = it }
+        productDetails = found
+        _state.value = _state.value.copy(offers = found.values.map { toOffer(it) }
+            .sortedBy { Products.ALL.indexOf(it.productId) })
+    }
+
+    private suspend fun queryProductDetails(
+        params: QueryProductDetailsParams
+    ): List<ProductDetails> = suspendCancellableCoroutine { cont ->
+        client.queryProductDetailsAsync(params) { result, details ->
+            if (cont.isActive) {
+                cont.resume(
+                    if (result.responseCode == BillingClient.BillingResponseCode.OK) {
+                        details.productDetailsList
+                    } else emptyList()
+                )
+            }
+        }
+    }
+
+    private fun toOffer(details: ProductDetails): OfferInfo {
+        return if (details.productType == BillingClient.ProductType.SUBS) {
+            val offer = details.subscriptionOfferDetails?.firstOrNull()
+            val phases = offer?.pricingPhases?.pricingPhaseList.orEmpty()
+            val paidPhase = phases.lastOrNull()
+            val hasTrial = phases.any { it.priceAmountMicros == 0L }
+            OfferInfo(
+                productId = details.productId,
+                title = details.name,
+                priceLabel = paidPhase?.formattedPrice ?: "",
+                periodLabel = when (paidPhase?.billingPeriod) {
+                    "P1M" -> "per month"
+                    "P1Y" -> "per year"
+                    else -> paidPhase?.billingPeriod ?: ""
+                },
+                hasTrial = hasTrial,
+                offerToken = offer?.offerToken
+            )
+        } else {
+            OfferInfo(
+                productId = details.productId,
+                title = details.name,
+                priceLabel = details.oneTimePurchaseOfferDetails?.formattedPrice ?: "",
+                periodLabel = "one-time, yours for good",
+                hasTrial = false,
+                offerToken = null
+            )
+        }
+    }
+
+    /** Entitlement = any owned, purchased Pro product (subs in grace/hold still returned by Play). */
+    suspend fun queryEntitlement() {
+        val owned = mutableListOf<Purchase>()
+        owned += queryPurchases(BillingClient.ProductType.SUBS)
+        owned += queryPurchases(BillingClient.ProductType.INAPP)
+        val proPurchases = owned.filter { p ->
+            p.products.any { it in Products.ALL } &&
+                p.purchaseState == Purchase.PurchaseState.PURCHASED
+        }
+        proPurchases.filter { !it.isAcknowledged }.forEach { acknowledge(it) }
+        _state.value = _state.value.copy(isPro = proPurchases.isNotEmpty())
+    }
+
+    private suspend fun queryPurchases(type: String): List<Purchase> =
+        suspendCancellableCoroutine { cont ->
+            val params = QueryPurchasesParams.newBuilder().setProductType(type).build()
+            client.queryPurchasesAsync(params) { result, purchases ->
+                if (cont.isActive) {
+                    cont.resume(
+                        if (result.responseCode == BillingClient.BillingResponseCode.OK) purchases
+                        else emptyList()
+                    )
+                }
+            }
+        }
+
+    private fun acknowledge(purchase: Purchase) {
+        val params = AcknowledgePurchaseParams.newBuilder()
+            .setPurchaseToken(purchase.purchaseToken)
+            .build()
+        client.acknowledgePurchase(params) { }
+    }
+
+    fun purchase(activity: Activity, productId: String) {
+        val details = productDetails[productId]
+        if (details == null) {
+            _state.value = _state.value.copy(
+                message = "This plan is not available yet. Check your connection to Google Play and try again."
+            )
+            start()
+            return
+        }
+        val productParams = BillingFlowParams.ProductDetailsParams.newBuilder()
+            .setProductDetails(details)
+        if (details.productType == BillingClient.ProductType.SUBS) {
+            val token = details.subscriptionOfferDetails?.firstOrNull()?.offerToken
+            if (token != null) productParams.setOfferToken(token)
+        }
+        val flowParams = BillingFlowParams.newBuilder()
+            .setProductDetailsParamsList(listOf(productParams.build()))
+            .build()
+        val result = client.launchBillingFlow(activity, flowParams)
+        if (result.responseCode != BillingClient.BillingResponseCode.OK) {
+            _state.value = _state.value.copy(message = "Could not start checkout (${result.debugMessage}).")
+        }
+    }
+
+    override fun onPurchasesUpdated(result: BillingResult, purchases: MutableList<Purchase>?) {
+        when (result.responseCode) {
+            BillingClient.BillingResponseCode.OK -> {
+                purchases?.filter {
+                    it.purchaseState == Purchase.PurchaseState.PURCHASED && !it.isAcknowledged
+                }?.forEach { acknowledge(it) }
+                scope.launch { queryEntitlement() }
+            }
+            BillingClient.BillingResponseCode.USER_CANCELED -> Unit
+            BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED ->
+                scope.launch { queryEntitlement() }
+            else -> _state.value = _state.value.copy(
+                message = "Purchase did not complete (${result.debugMessage}). You have not been charged by Nesthaven."
+            )
+        }
+    }
+
+    fun clearMessage() {
+        _state.value = _state.value.copy(message = null)
+    }
+}

@@ -1,0 +1,116 @@
+package com.singhsec.nestlog
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onRoot
+import com.github.takahirom.roborazzi.RoborazziOptions
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.singhsec.nestlog.data.ThemeMode
+import com.singhsec.nestlog.ui.Actions
+import com.singhsec.nestlog.ui.ChartsScreen
+import com.singhsec.nestlog.ui.ChildHeader
+import com.singhsec.nestlog.ui.Demo
+import com.singhsec.nestlog.ui.GrowthScreen
+import com.singhsec.nestlog.ui.MoreScreen
+import com.singhsec.nestlog.ui.NesthavenTheme
+import com.singhsec.nestlog.ui.OnboardingScreen
+import com.singhsec.nestlog.ui.PaywallScreen
+import com.singhsec.nestlog.ui.TimelineScreen
+import com.singhsec.nestlog.ui.TodayScreen
+import com.singhsec.nestlog.ui.UiState
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "w411dp-h891dp-xxhdpi", sdk = [35])
+class ScreenshotTest {
+
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private fun capture(name: String, content: @Composable () -> Unit) {
+        composeRule.setContent { content() }
+        composeRule.onRoot().captureRoboImage(
+            file = File("build/outputs/roborazzi/$name.png"),
+            roborazziOptions = RoborazziOptions(
+                recordOptions = RoborazziOptions.RecordOptions(resizeScale = 1.0)
+            )
+        )
+    }
+
+    @Composable
+    private fun Screen(state: UiState, body: @Composable () -> Unit) {
+        NesthavenTheme(state.settings.themeMode) {
+            Surface(
+                modifier = Modifier.fillMaxSize(),
+                color = MaterialTheme.colorScheme.background
+            ) {
+                Column(Modifier.fillMaxSize()) {
+                    ChildHeader(state, Actions())
+                    body()
+                }
+            }
+        }
+    }
+
+    @Test fun onboarding() {
+        val state = Demo.state(pro = false).copy(
+            children = emptyList(), selectedChild = null,
+            settings = Demo.state().settings.copy(themeMode = ThemeMode.LIGHT)
+        )
+        capture("01-onboarding") {
+            NesthavenTheme(ThemeMode.LIGHT) {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = MaterialTheme.colorScheme.background
+                ) { OnboardingScreen(state, Actions()) }
+            }
+        }
+    }
+
+    @Test fun today() {
+        val state = Demo.state(pro = true)
+        capture("02-today") { Screen(state) { TodayScreen(state, Actions()) } }
+    }
+
+    @Test fun timeline() {
+        val state = Demo.state(pro = true)
+        capture("03-timeline") { Screen(state) { TimelineScreen(state, Actions()) } }
+    }
+
+    @Test fun charts() {
+        val state = Demo.state(pro = true)
+        capture("04-charts") { Screen(state) { ChartsScreen(state, Actions()) } }
+    }
+
+    @Test fun growth() {
+        val state = Demo.state(pro = true)
+        capture("05-growth-milestones") { Screen(state) { GrowthScreen(state, Actions()) } }
+    }
+
+    @Test fun paywall() {
+        val state = Demo.state(pro = false)
+        capture("06-paywall") { Screen(state) { PaywallScreen(state, Actions()) } }
+    }
+
+    @Test fun settings() {
+        val state = Demo.state(pro = true)
+        capture("07-settings-data") { Screen(state) { MoreScreen(state, Actions()) } }
+    }
+
+    @Test fun todayDark() {
+        val state = Demo.state(pro = true, dark = true)
+        capture("08-today-dark") { Screen(state) { TodayScreen(state, Actions()) } }
+    }
+}
