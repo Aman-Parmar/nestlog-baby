@@ -358,7 +358,7 @@ fun TimelineScreen(state: UiState, actions: Actions, nowMs: Long = rememberNow()
     val from = Logic.dayStartMs(date, zone)
     val to = Logic.dayStartMs(date.plusDays(1), zone)
     val dayEntries = state.entries
-        .filter { it.startMs in from until to || (it.endMs ?: nowMs) > from && it.startMs < from }
+        .filter { e -> if (e.type.isTimer) e.startMs < to && (e.endMs ?: nowMs) > from else e.startMs in from until to }
         .sortedByDescending { it.startMs }
     val totals = Logic.totals(state.entries, from, to, nowMs)
 

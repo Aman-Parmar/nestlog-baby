@@ -36,6 +36,8 @@ class WearScreenshotTest {
         )
         val controller = Robolectric.buildActivity(WearMainActivity::class.java).setup()
         shadowOf(Looper.getMainLooper()).idle()
+        Thread.sleep(400)
+        shadowOf(Looper.getMainLooper()).idle()
         controller.get().window.decorView.captureRoboImage(
             file = File("build/outputs/roborazzi/$name.png")
         )
