@@ -26,6 +26,9 @@ object ExportFormat {
         }
     }
 
+    private fun numOrNull(v: Double?): String =
+        v?.takeIf { it.isFinite() }?.toString() ?: "null"
+
     fun toJson(b: Bundle, exportedAtMs: Long): String = buildString {
         append("{\"app\":\"nesthaven\",\"format\":1,\"exportedAtMs\":").append(exportedAtMs)
         append(",\"children\":[")
@@ -45,11 +48,11 @@ object ExportFormat {
             append(",\"type\":\"").append(e.type.name).append('"')
             append(",\"startMs\":").append(e.startMs)
             append(",\"endMs\":").append(e.endMs?.toString() ?: "null")
-            append(",\"amountMl\":").append(e.amountMl?.toString() ?: "null")
+            append(",\"amountMl\":").append(numOrNull(e.amountMl))
             append(",\"side\":").append(e.side?.let { "\"${esc(it)}\"" } ?: "null")
             append(",\"subtype\":").append(e.subtype?.let { "\"${esc(it)}\"" } ?: "null")
             append(",\"note\":\"").append(esc(e.note)).append('"')
-            append(",\"tempC\":").append(e.tempC?.toString() ?: "null")
+            append(",\"tempC\":").append(numOrNull(e.tempC))
             append(",\"leftMs\":").append(e.leftMs)
             append(",\"rightMs\":").append(e.rightMs)
             append(",\"source\":\"").append(esc(e.source)).append("\"}")
@@ -60,9 +63,9 @@ object ExportFormat {
             append("{\"id\":").append(g.id)
             append(",\"childId\":").append(g.childId)
             append(",\"atMs\":").append(g.atMs)
-            append(",\"weightKg\":").append(g.weightKg?.toString() ?: "null")
-            append(",\"heightCm\":").append(g.heightCm?.toString() ?: "null")
-            append(",\"headCm\":").append(g.headCm?.toString() ?: "null").append('}')
+            append(",\"weightKg\":").append(numOrNull(g.weightKg))
+            append(",\"heightCm\":").append(numOrNull(g.heightCm))
+            append(",\"headCm\":").append(numOrNull(g.headCm)).append('}')
         }
         append("],\"milestones\":[")
         b.milestones.forEachIndexed { i, m ->

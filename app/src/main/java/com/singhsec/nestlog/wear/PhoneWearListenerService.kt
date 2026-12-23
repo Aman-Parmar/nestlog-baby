@@ -44,7 +44,27 @@ object WearStatePublisher {
             val dao = NesthavenDb.get(context).dao()
             val children = dao.children()
             val child = children.firstOrNull { it.id == settings.selectedChildId }
-                ?: children.firstOrNull() ?: return
+                ?: children.firstOrNull()
+            if (child == null) {
+                // Clear stale watch state (e.g. last child deleted).
+                val clear = PutDataMapRequest.create(WearProtocol.PATH_STATE).apply {
+                    dataMap.putString("childName", "Nesthaven")
+                    dataMap.putLong("childId", 0L)
+                    dataMap.putLong("lastFeedMs", 0L)
+                    dataMap.putLong("lastDiaperMs", 0L)
+                    dataMap.putLong("sleepingSinceMs", 0L)
+                    dataMap.putBoolean("pro", settings.proCached)
+                    dataMap.putLong("breastRunningSinceMs", 0L)
+                    dataMap.putString("breastSide", "L")
+                    dataMap.putLong("pumpRunningSinceMs", 0L)
+                    dataMap.putLong("tummyRunningSinceMs", 0L)
+                    dataMap.putDouble("lastBottleMl", settings.lastBottleMl)
+                    dataMap.putBoolean("imperial", settings.imperial)
+                    dataMap.putLong("updatedAtMs", System.currentTimeMillis())
+                }.asPutDataRequest().setUrgent()
+                Wearable.getDataClient(context).putDataItem(clear)
+                return
+            }
             val lastFeed = dao.latestFeed(child.id)
             val lastDiaper = dao.latestDiaper(child.id)
             val running = dao.runningEntries(child.id)
@@ -132,7 +152,7 @@ class PhoneWearListenerService : WearableListenerService() {
             ) return
             val dao = NesthavenDb.get(context).dao()
             val kind = parts.getOrNull(6)?.takeIf { it == "widget" } ?: "watch"
-            if (eventId != null && dao.entryBySource("$kind:$eventId") != null) {
+            if (eventId != null && dao.entryByEventId(eventId) != null) {
                 return // redelivery after process death; already logged
             }
             val children = dao.children()
@@ -145,8 +165,15 @@ class PhoneWearListenerService : WearableListenerService() {
                 val running = dao.runningEntries(child.id)
                     .firstOrNull { it.type == type.name }
                 if (running != null) {
+                    // Record the stop event id too: redelivered stop payloads
+                    // must dedupe, not start a fresh timer.
                     val stopped = running.toData()
-                        .copy(endMs = maxOf(ts, running.startMs))
+                        .copy(
+                            endMs = maxOf(ts, running.startMs),
+                            source = if (eventId != null) {
+                                "${running.source}|$kind:$eventId"
+                            } else running.source
+                        )
                     val withSides = if (type == EntryType.BREAST) {
                         val segment = (ts - running.startMs).coerceAtLeast(0) -
                             running.leftMs - running.rightMs

@@ -302,7 +302,7 @@ fun TodayScreen(
                     }
                     Spacer(Modifier.height(10.dp))
                     DayRibbon(
-                        entries = state.entries.filter { it.startMs in from until to || (it.isRunning && it.startMs < to) },
+                        entries = state.entries.filter { e -> if (e.type.isTimer) e.startMs < to && (e.endMs ?: nowMs) > from else e.startMs in from until to },
                         dayStartMs = from, dayEndMs = to, nowMs = nowMs
                     )
                     Spacer(Modifier.height(16.dp))
@@ -635,7 +635,7 @@ fun EntryRow(entry: EntryData, state: UiState, nowMs: Long, actions: Actions) {
             )
             Text(
                 Logic.timeLabel(entry.startMs, zone) +
-                    if (entry.source == "watch") " · from watch" else "",
+                    if (entry.source.startsWith("watch")) " · from watch" else "",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -784,7 +784,7 @@ fun TimelineScreen(
                         }
                         Text(
                             Logic.timeLabel(entry.startMs, zone) +
-                                if (entry.source == "watch") " · from watch" else "",
+                                if (entry.source.startsWith("watch")) " · from watch" else "",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -1864,7 +1864,7 @@ fun OnboardingScreen(state: UiState, actions: Actions) {
                 ) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                         TextButton(onClick = actions.onSeedDemo) {
-                            Text("Skip", color = Nest.HoneyGlow)
+                            Text("Try sample", color = Nest.HoneyGlow)
                         }
                     }
                     NestMoon(

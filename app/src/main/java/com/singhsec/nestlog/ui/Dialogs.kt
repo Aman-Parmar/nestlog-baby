@@ -499,11 +499,13 @@ fun EditEntryDialog(
                             startMs = startMs,
                             endMs = endMs,
                             side = if (entry.type == EntryType.BREAST) side else entry.side,
-                            subtype = subtype.ifBlank { entry.subtype },
-                            amountMl = if (amountText.isBlank()) entry.amountMl else amountMl,
-                            tempC = if (entry.type == EntryType.TEMP && tempText.isNotBlank()) {
-                                tempC
-                            } else entry.tempC,
+                            subtype = if (entry.type == EntryType.DIAPER ||
+                                entry.type == EntryType.BOTTLE
+                            ) subtype.ifBlank { null } else entry.subtype,
+                            amountMl = if (entry.type == EntryType.BOTTLE ||
+                                entry.type == EntryType.PUMP
+                            ) amountMl else entry.amountMl,
+                            tempC = if (entry.type == EntryType.TEMP) tempC else entry.tempC,
                             note = note
                         )
                     )

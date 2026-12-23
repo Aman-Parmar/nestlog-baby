@@ -66,77 +66,9 @@ object PdfSummary {
             y += gap
         }
 
-        line("Nesthaven summary for ${child.name}", title, 26f)
-        line(
-            "Born ${LocalDate.ofEpochDay(child.birthEpochDay)} · ${Logic.ageLabel(child.birthEpochDay, today)} · " +
-                "generated $today",
-            small, 24f
-        )
-        line(
-            "Parent-kept logbook export. Tracking only; not medical advice or diagnosis.",
-            small, 28f
-        )
-
-        line("Last 7 days", heading, 20f)
-        val series = Logic.dailySeries(entries, today, 7, zone, nowMs)
-        for (point in series) {
-            val t = point.totals
-            val bottle = if (t.bottleMl > 0) " · bottle ${Logic.amountLabel(t.bottleMl, imperial)}" else ""
-            val breast = if (t.breastMs > 0) " · breast ${Logic.formatDuration(t.breastMs)}" else ""
-            line(
-                "${Logic.dateLabel(point.date)}: ${t.feeds} feeds$bottle$breast · " +
-                    "${t.diapers} diapers (${t.wet} wet, ${t.dirty} dirty) · " +
-                    "sleep ${Logic.formatDuration(t.sleepMs)}"
-            )
-        }
-        y += 10f
-
-        val last30 = Logic.totals(
-            entries,
-            Logic.dayStartMs(today.minusDays(29), zone),
-            Logic.dayStartMs(today.plusDays(1), zone),
-            nowMs
-        )
-        line("Last 30 days (totals)", heading, 20f)
-        line(
-            "${last30.feeds} feeds · bottle ${Logic.amountLabel(last30.bottleMl, imperial)} · " +
-                "breast ${Logic.formatDuration(last30.breastMs)} · ${last30.diapers} diapers · " +
-                "sleep ${Logic.formatDuration(last30.sleepMs)}"
-        )
-        y += 10f
-
-        if (growth.isNotEmpty()) {
-            line("Growth log", heading, 20f)
-            for (g in growth.sortedBy { it.atMs }.takeLast(12)) {
-                val date = java.time.Instant.ofEpochMilli(g.atMs).atZone(zone).toLocalDate()
-                val parts = mutableListOf<String>()
-                g.weightKg?.let { parts.add("weight ${Logic.weightLabel(it, imperial)}") }
-                g.heightCm?.let { parts.add("height ${Logic.lengthLabel(it, imperial)}") }
-                g.headCm?.let { parts.add("head ${Logic.lengthLabel(it, imperial)}") }
-                if (parts.isNotEmpty()) line("$date: ${parts.joinToString(" · ")}")
-            }
-            y += 10f
-        }
-
-        val temps = entries.filter { it.tempC != null }.sortedByDescending { it.startMs }.take(5)
-        if (temps.isNotEmpty()) {
-            line("Recent temperature logs", heading, 20f)
-            for (e in temps) {
-                val whenLabel = java.time.Instant.ofEpochMilli(e.startMs).atZone(zone)
-                    .format(java.time.format.DateTimeFormatter.ofPattern("MMM d, h:mm a"))
-                val temp = e.tempC?.let {
-                    if (imperial) "%.1f°F".format(Logic.cToF(it)) else "%.1f°C".format(it)
-                } ?: ""
-                line("$whenLabel: $temp${if (e.note.isNotBlank()) " · ${e.note}" else ""}")
-            }
-            y += 10f
-        }
-
-        line("Recent entries", heading, 20f)
-        for (e in entries.sortedByDescending { it.startMs }.take(25)) {
-            val whenLabel = java.time.Instant.ofEpochMilli(e.startMs).atZone(zone)
-                .format(java.time.format.DateTimeFormatter.ofPattern("MMM d, h:mm a"))
-            line("$whenLabel — ${Logic.entrySummary(e, imperial, nowMs)}")
+        for ((text, level, gap) in summaryLines(child, entries, growth, imperial, zone, today, nowMs)) {
+            val paint = when (level) { 0 -> title; 1 -> heading; 3 -> small; else -> body }
+            line(text, paint, gap)
         }
 
         try {
@@ -145,5 +77,95 @@ object PdfSummary {
         } finally {
             doc.close()
         }
+    }
+
+    /** (text, level, gapAfter) — level 0 title, 1 heading, 2 body, 3 small. Pure, unit-tested. */
+    internal fun summaryLines(
+        child: ChildData,
+        entries: List<EntryData>,
+        growth: List<GrowthData>,
+        imperial: Boolean,
+        zone: ZoneId,
+        today: LocalDate,
+        nowMs: Long
+    ): List<Triple<String, Int, Float>> {
+        val out = mutableListOf<Triple<String, Int, Float>>()
+        fun add(text: String, level: Int = 2, gap: Float = 16f) {
+            out.add(Triple(text, level, gap))
+        }
+    add("Nesthaven summary for ${child.name}", 0, 26f)
+    add(
+        "Born ${LocalDate.ofEpochDay(child.birthEpochDay)} · ${Logic.ageLabel(child.birthEpochDay, today)} · " +
+            "generated $today",
+        small, 24f
+    )
+    add(
+        "Parent-kept logbook export. Tracking only; not medical advice or diagnosis.",
+        small, 28f
+    )
+
+    add("Last 7 days", 1, 20f)
+    val series = Logic.dailySeries(entries, today, 7, zone, nowMs)
+    for (point in series) {
+        val t = point.totals
+        val bottle = if (t.bottleMl > 0) " · bottle ${Logic.amountLabel(t.bottleMl, imperial)}" else ""
+        val breast = if (t.breastMs > 0) " · breast ${Logic.formatDuration(t.breastMs)}" else ""
+        add(
+            "${Logic.dateLabel(point.date)}: ${t.feeds} feeds$bottle$breast · " +
+                "${t.diapers} diapers (${t.wet} wet, ${t.dirty} dirty) · " +
+                "sleep ${Logic.formatDuration(t.sleepMs)}"
+        )
+    }
+    add("", 2, 10f)
+
+    val last30 = Logic.totals(
+        entries,
+        Logic.dayStartMs(today.minusDays(29), zone),
+        Logic.dayStartMs(today.plusDays(1), zone),
+        nowMs
+    )
+    add("Last 30 days (totals)", 1, 20f)
+    add(
+        "${last30.feeds} feeds · bottle ${Logic.amountLabel(last30.bottleMl, imperial)} · " +
+            "breast ${Logic.formatDuration(last30.breastMs)} · ${last30.diapers} diapers · " +
+            "sleep ${Logic.formatDuration(last30.sleepMs)}"
+    )
+    add("", 2, 10f)
+
+    if (growth.isNotEmpty()) {
+        add("Growth log", 1, 20f)
+        for (g in growth.sortedBy { it.atMs }.takeLast(12)) {
+            val date = java.time.Instant.ofEpochMilli(g.atMs).atZone(zone).toLocalDate()
+            val parts = mutableListOf<String>()
+            g.weightKg?.let { parts.add("weight ${Logic.weightLabel(it, imperial)}") }
+            g.heightCm?.let { parts.add("height ${Logic.lengthLabel(it, imperial)}") }
+            g.headCm?.let { parts.add("head ${Logic.lengthLabel(it, imperial)}") }
+            if (parts.isNotEmpty()) add("$date: ${parts.joinToString(" · ")}")
+        }
+        add("", 2, 10f)
+    }
+
+    val temps = entries.filter { it.tempC != null }.sortedByDescending { it.startMs }.take(5)
+    if (temps.isNotEmpty()) {
+        add("Recent temperature logs", 1, 20f)
+        for (e in temps) {
+            val whenLabel = java.time.Instant.ofEpochMilli(e.startMs).atZone(zone)
+                .format(java.time.format.DateTimeFormatter.ofPattern("MMM d, h:mm a"))
+            val temp = e.tempC?.let {
+                if (imperial) "%.1f°F".format(Logic.cToF(it)) else "%.1f°C".format(it)
+            } ?: ""
+            add("$whenLabel: $temp${if (e.note.isNotBlank()) " · ${e.note}" else ""}")
+        }
+        add("", 2, 10f)
+    }
+
+    add("Recent entries", 1, 20f)
+    for (e in entries.sortedByDescending { it.startMs }.take(25)) {
+        val whenLabel = java.time.Instant.ofEpochMilli(e.startMs).atZone(zone)
+            .format(java.time.format.DateTimeFormatter.ofPattern("MMM d, h:mm a"))
+        add("$whenLabel — ${Logic.entrySummary(e, imperial, nowMs)}")
+    }
+
+        return out
     }
 }

@@ -140,10 +140,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             } else {
                 val lastFeed = dao.latestFeed(child.id)
                 val intervalMs = (hours * 3600_000f).toLong()
-                val delay = if (lastFeed == null) intervalMs else {
-                    (lastFeed.startMs + intervalMs - System.currentTimeMillis())
-                        .coerceAtLeast(60_000L)
-                }
+                val delay = FeedReminderWorker.delayMs(
+                    lastFeed?.startMs, System.currentTimeMillis(), intervalMs
+                )
                 FeedReminderWorker.schedule(getApplication(), child.id, hours, delay)
             }
         }
@@ -155,7 +154,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val id = dao.insertChild(
                 ChildEntity(
-                    name = name.ifBlank { "Baby" },
+                    name = name.trim().ifBlank { "Baby" }.take(60),
                     birthEpochDay = birthEpochDay,
                     colorIndex = _state.value.children.size % 6,
                     createdAtMs = System.currentTimeMillis()
@@ -169,7 +168,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun renameChild(child: ChildData, name: String, birthEpochDay: Long) {
         viewModelScope.launch {
-            dao.updateChild(ChildEntity.from(child.copy(name = name, birthEpochDay = birthEpochDay)))
+            dao.updateChild(ChildEntity.from(child.copy(name = name.trim().ifBlank { "Baby" }.take(60), birthEpochDay = birthEpochDay)))
             afterChange()
         }
     }
@@ -201,16 +200,22 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun startTimer(type: EntryType, side: String? = null) {
         val child = _state.value.selectedChild ?: return
         // Double-taps / re-entry must not create duplicate running timers.
-        if (_state.value.entries.any { it.type == type && it.isRunning }) {
-            toast("${type.label} is already running.")
-            return
-        }
-        log(
-            EntryData(
-                childId = child.id, type = type, startMs = System.currentTimeMillis(),
-                side = side, source = "phone"
+        // Check the DB, not just UI state: state lags the insert by a frame.
+        viewModelScope.launch {
+            if (dao.runningEntries(child.id).any { it.type == type.name }) {
+                toast("${type.label} is already running.")
+                return@launch
+            }
+            dao.insertEntry(
+                EntryEntity.from(
+                    EntryData(
+                        childId = child.id, type = type,
+                        startMs = System.currentTimeMillis(), side = side, source = "phone"
+                    )
+                )
             )
-        )
+            afterChange(feedLogged = type.isFeed)
+        }
     }
 
     fun stopTimer(entry: EntryData, amountMl: Double? = null) {

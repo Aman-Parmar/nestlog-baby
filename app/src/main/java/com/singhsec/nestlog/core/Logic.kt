@@ -186,7 +186,7 @@ object Logic {
     /** Median gap between feed starts, for a gentle "usual interval" hint. */
     fun typicalFeedIntervalMs(entries: List<EntryData>, nowMs: Long): Long? {
         val since = nowMs - 7 * 24L * 3600_000L
-        val feeds = entries.filter { it.type.isFeed && it.startMs >= since }
+        val feeds = entries.filter { it.type.isFeed && it.startMs in since..nowMs }
             .sortedBy { it.startMs }
         if (feeds.size < 5) return null
         val gaps = mutableListOf<Long>()

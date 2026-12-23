@@ -40,7 +40,7 @@ class FeedReminderWorker(
         val child = dao.children().firstOrNull { it.id == childId } ?: return Result.success()
         val lastFeed = dao.latestFeed(childId) ?: return Result.success()
         val now = System.currentTimeMillis()
-        if (now - lastFeed.startMs < intervalMs - 5 * 60_000L) {
+        if (!shouldNotify(lastFeed.startMs, now, intervalMs)) {
             // Fed since scheduling; the newer log scheduled its own reminder.
             return Result.success()
         }
@@ -79,6 +79,15 @@ class FeedReminderWorker(
         private const val KEY_INTERVAL_MS = "interval_ms"
         private const val WORK_NAME = "feed_reminder"
 
+        /** Notify only if no feed landed since scheduling (5m grace). */
+        fun shouldNotify(lastFeedStartMs: Long, nowMs: Long, intervalMs: Long): Boolean =
+            nowMs - lastFeedStartMs >= intervalMs - 5 * 60_000L
+
+        /** Delay until reminder is due, from the last feed (min 1m). */
+        fun delayMs(lastFeedStartMs: Long?, nowMs: Long, intervalMs: Long): Long =
+            if (lastFeedStartMs == null) intervalMs
+            else (lastFeedStartMs + intervalMs - nowMs).coerceAtLeast(60_000L)
+
         fun schedule(
             context: Context,
             childId: Long,
@@ -92,6 +101,7 @@ class FeedReminderWorker(
                     TimeUnit.MILLISECONDS
                 )
                 .setInputData(workDataOf(KEY_CHILD_ID to childId, KEY_INTERVAL_MS to intervalMs))
+                .addTag(WORK_NAME)
                 .build()
             // Per-child unique work: twins/siblings must not overwrite each other.
             WorkManager.getInstance(context).enqueueUniqueWork(

@@ -45,6 +45,36 @@ data class OfferInfo(
     val offerToken: String?
 )
 
+/** Pure entitlement/offer decisions, unit-tested without Play. */
+internal object BillingLogic {
+    /** Pro = any owned product in [Products.ALL] in PURCHASED state (grace/hold still returned). */
+    fun isPro(purchases: List<Pair<List<String>, Int>>): Boolean =
+        purchases.any { (products, state) ->
+            products.any { it in Products.ALL } &&
+                state == Purchase.PurchaseState.PURCHASED
+        }
+
+    /**
+     * Index of offer to surface: annual prefers the trial offer (a 0-price
+     * phase), other plans prefer the plain base plan. -1 when no offers.
+     */
+    fun pickOfferIndex(productId: String, offerPhasePrices: List<List<Long>>): Int {
+        if (offerPhasePrices.isEmpty()) return -1
+        val idx = if (productId == Products.ANNUAL) {
+            offerPhasePrices.indexOfFirst { phases -> phases.any { it == 0L } }
+        } else {
+            offerPhasePrices.indexOfFirst { phases -> phases.none { it == 0L } }
+        }
+        return if (idx >= 0) idx else 0
+    }
+
+    fun periodLabel(billingPeriod: String?): String = when (billingPeriod) {
+        "P1M" -> "per month"
+        "P1Y" -> "per year"
+        else -> billingPeriod ?: ""
+    }
+}
+
 data class BillingState(
     val connected: Boolean = false,
     val isPro: Boolean = false,
@@ -154,15 +184,13 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
      */
     private fun pickOffer(details: ProductDetails) =
         details.subscriptionOfferDetails?.let { offers ->
-            if (details.productId == Products.ANNUAL) {
-                offers.firstOrNull { offer ->
-                    offer.pricingPhases.pricingPhaseList.any { it.priceAmountMicros == 0L }
-                } ?: offers.firstOrNull()
-            } else {
-                offers.firstOrNull { offer ->
-                    offer.pricingPhases.pricingPhaseList.none { it.priceAmountMicros == 0L }
-                } ?: offers.firstOrNull()
-            }
+            val idx = BillingLogic.pickOfferIndex(
+                details.productId,
+                offers.map { offer ->
+                    offer.pricingPhases.pricingPhaseList.map { it.priceAmountMicros }
+                }
+            )
+            offers.getOrNull(idx)
         }
 
     private fun toOffer(details: ProductDetails): OfferInfo {
@@ -175,11 +203,7 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
                 productId = details.productId,
                 title = details.name,
                 priceLabel = paidPhase?.formattedPrice ?: "",
-                periodLabel = when (paidPhase?.billingPeriod) {
-                    "P1M" -> "per month"
-                    "P1Y" -> "per year"
-                    else -> paidPhase?.billingPeriod ?: ""
-                },
+                periodLabel = BillingLogic.periodLabel(paidPhase?.billingPeriod),
                 hasTrial = hasTrial,
                 offerToken = offer?.offerToken
             )
@@ -203,11 +227,12 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
         if (subs == null || inapp == null) return
         val owned = subs + inapp
         val proPurchases = owned.filter { p ->
-            p.products.any { it in Products.ALL } &&
-                p.purchaseState == Purchase.PurchaseState.PURCHASED
+            BillingLogic.isPro(listOf(p.products to p.purchaseState))
         }
         proPurchases.filter { !it.isAcknowledged }.forEach { acknowledge(it) }
-        _state.value = _state.value.copy(isPro = proPurchases.isNotEmpty())
+        _state.value = _state.value.copy(
+            isPro = BillingLogic.isPro(owned.map { it.products to it.purchaseState })
+        )
     }
 
     private suspend fun queryPurchases(type: String): List<Purchase>? =

@@ -36,6 +36,12 @@ import com.google.common.util.concurrent.ListenableFuture
 
 /** Sends a log event to the phone as a unique DataItem (queued until reconnect). */
 object WearLogSender {
+    /** Wire format parsed phone-side by PhoneWearListenerService.handleLog. */
+    internal fun payload(
+        type: String, subtype: String, amountMl: Double?,
+        ts: Long, childId: Long, eventId: String
+    ): String = "$type|$subtype|${amountMl?.toString() ?: ""}|$ts|$childId|$eventId"
+
     fun send(
         context: Context,
         type: String,
@@ -45,7 +51,7 @@ object WearLogSender {
     ) {
         val ts = System.currentTimeMillis()
         val eventId = java.util.UUID.randomUUID().toString()
-        val payload = "$type|$subtype|${amountMl?.toString() ?: ""}|$ts|$childId|$eventId"
+        val payload = payload(type, subtype, amountMl, ts, childId, eventId)
         val request = PutDataMapRequest.create("/nesthaven/log/$eventId").apply {
             dataMap.putString("payload", payload)
             dataMap.putLong("ts", ts)

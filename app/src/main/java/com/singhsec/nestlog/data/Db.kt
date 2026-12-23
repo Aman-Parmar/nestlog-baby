@@ -126,6 +126,10 @@ interface NesthavenDao {
     @Query("SELECT * FROM entries WHERE source = :source LIMIT 1")
     suspend fun entryBySource(source: String): EntryEntity?
 
+    /** Dedupe watch/widget events; a stopped timer carries start+stop event ids in source. */
+    @Query("SELECT * FROM entries WHERE source LIKE '%' || :eventId || '%' LIMIT 1")
+    suspend fun entryByEventId(eventId: String): EntryEntity?
+
     @Query(
         "SELECT * FROM entries WHERE childId = :childId AND type = 'BREAST' " +
             "ORDER BY startMs DESC LIMIT 1"
