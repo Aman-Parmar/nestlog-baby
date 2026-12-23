@@ -21,15 +21,27 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parent.parent
-SERIF = "/usr/share/fonts/truetype/noto/NotoSerif-Bold.ttf"
-SANS = "/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf"
+SERIF = str(ROOT / "app/src/main/res/font/fraunces_var.ttf")
+SANS = str(ROOT / "app/src/main/res/font/manrope_var.ttf")
+
+
+def fraunces(size):
+    f = ImageFont.truetype(SERIF, size)
+    f.set_variation_by_axes([min(size, 72), 600])  # opsz, wght
+    return f
+
+
+def manrope(size, weight=700):
+    f = ImageFont.truetype(SANS, size)
+    f.set_variation_by_axes([weight])
+    return f
 
 PLUM = (74, 46, 63)
 PLUM_DEEP = (51, 32, 47)
-CREAM = (255, 246, 234)
-MOONLIGHT = (247, 232, 216)
+CREAM = (255, 246, 232)
+MOONLIGHT = (255, 241, 226)
 HONEY = (246, 205, 126)
-ROSE = (201, 111, 82)
+ROSE = (182, 84, 60)
 ROSE_LIGHT = (240, 180, 155)
 EGG = (255, 252, 246)
 
@@ -71,7 +83,7 @@ def headline_variant(src: Path, text: str) -> Image.Image:
     d = ImageDraw.Draw(out)
     size = 74
     while size > 40:
-        font = ImageFont.truetype(SERIF, size)
+        font = fraunces(size)
         if d.textlength(text, font=font) <= 960:
             break
         size -= 4
@@ -110,13 +122,7 @@ def feature_graphic(hero: Path) -> Image.Image:
     W, H = 1024, 500
     img = Image.new("RGB", (W, H), CREAM)
     d = ImageDraw.Draw(img)
-    # soft blush wash right side
-    for x in range(W):
-        t = max(0.0, (x - 430) / (W - 430))
-        col = tuple(int(CREAM[i] + (246 - CREAM[i]) * t * 0.7) if i == 0 else
-                    int(CREAM[i] + ((217, 198)[i - 1] - CREAM[i]) * t * 0.7)
-                    for i in range(3))
-        d.line([(x, 0), (x, H)], fill=col)
+    # flat cream ground, no gradient wash
     # hero UI crop in rounded frame, center-safe
     ui = Image.open(hero).convert("RGB")
     crop = ui.crop((30, 400, 1050, 1290)).resize((380, 332), Image.LANCZOS)
@@ -125,11 +131,11 @@ def feature_graphic(hero: Path) -> Image.Image:
     img.paste(crop, (590, 84), mask)
     d = ImageDraw.Draw(img)
     d.rounded_rectangle([590, 84, 970, 416], 36, outline=(232, 179, 148), width=3)
-    font = ImageFont.truetype(SERIF, 84)
+    font = fraunces(84)
     d.text((64, 150), "One thumb", font=font, fill=PLUM_DEEP)
     d.text((64, 248), "at 3am.", font=font, fill=PLUM_DEEP)
     d.rectangle([68, 368, 188, 378], fill=ROSE)
-    sub = ImageFont.truetype(SANS, 30)
+    sub = manrope(30, 500)
     d.text((64, 402), "Feeds · diapers · sleep", font=sub, fill=(122, 101, 92))
     return img
 

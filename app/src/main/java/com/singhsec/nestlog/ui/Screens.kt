@@ -61,7 +61,6 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
@@ -108,8 +107,6 @@ fun ChildHeader(state: UiState, actions: Actions) {
                 Spacer(Modifier.width(14.dp))
             }
             Column(Modifier.weight(1f)) {
-                Eyebrow("Nesthaven · private logbook")
-                Spacer(Modifier.height(2.dp))
                 Text(
                     child?.name ?: "Nesthaven",
                     style = MaterialTheme.typography.headlineLarge,
@@ -130,11 +127,6 @@ fun ChildHeader(state: UiState, actions: Actions) {
                         .padding(horizontal = 14.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        Icons.Filled.Star, contentDescription = null,
-                        tint = Nest.Honey, modifier = Modifier.size(15.dp)
-                    )
-                    Spacer(Modifier.width(5.dp))
                     Text("Pro", style = MaterialTheme.typography.labelLarge)
                 }
             }
@@ -224,18 +216,10 @@ fun TodayScreen(
         ) {
             // ---- Hero -------------------------------------------------
             item {
-                val heroBrush = if (dark) {
-                    Brush.linearGradient(listOf(Nest.NightRaised, Color(0xFF4A2A3A)))
-                } else {
-                    Brush.linearGradient(listOf(Nest.Blush, Nest.HoneySoft))
-                }
                 Box(
                     Modifier.fillMaxWidth()
-                        .shadow(10.dp, RoundedCornerShape(36.dp),
-                            ambientColor = Nest.Rose.copy(alpha = 0.25f),
-                            spotColor = Nest.Rose.copy(alpha = 0.25f))
-                        .clip(RoundedCornerShape(36.dp))
-                        .background(heroBrush)
+                        .clip(RoundedCornerShape(28.dp))
+                        .background(if (dark) Nest.NightRaised else Nest.Blush)
                 ) {
                     NestMoon(
                         modifier = Modifier.align(Alignment.TopEnd)
@@ -291,7 +275,7 @@ fun TodayScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    "🌙 Next nap around ${Logic.timeLabel(wake.nextNapMs, zone)}",
+                                    "Next nap around ${Logic.timeLabel(wake.nextNapMs, zone)}",
                                     style = MaterialTheme.typography.labelLarge,
                                     color = if (dark) Nest.Moonlight else Nest.Plum
                                 )
@@ -511,11 +495,8 @@ private fun QuickDiaperPill(label: String, modifier: Modifier, onClick: () -> Un
 private fun LogDock(modifier: Modifier, onLog: (EntryType) -> Unit) {
     val dark = isDarkSurface()
     Surface(
-        modifier = modifier.fillMaxWidth()
-            .shadow(14.dp, RoundedCornerShape(36.dp),
-                ambientColor = Nest.Plum.copy(alpha = 0.30f),
-                spotColor = Nest.Plum.copy(alpha = 0.30f)),
-        shape = RoundedCornerShape(36.dp),
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(28.dp),
         color = if (dark) Nest.NightSurface else Nest.Paper
     ) {
         Row(
@@ -578,11 +559,8 @@ private fun RunningBanner(entry: EntryData, nowMs: Long, actions: Actions) {
         label = "pulseAlpha"
     )
     Surface(
-        modifier = Modifier.fillMaxWidth()
-            .shadow(8.dp, RoundedCornerShape(32.dp),
-                ambientColor = paletteFor(entry.type).main.copy(alpha = 0.30f),
-                spotColor = paletteFor(entry.type).main.copy(alpha = 0.30f)),
-        shape = RoundedCornerShape(32.dp),
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
         color = softColorFor(entry.type)
     ) {
         Column(Modifier.padding(18.dp)) {
@@ -1252,13 +1230,10 @@ fun ProTeaser(title: String, body: String, actions: Actions) {
     val dark = isDarkSurface()
     Box(
         Modifier.fillMaxWidth()
-            .shadow(8.dp, RoundedCornerShape(36.dp),
-                ambientColor = Nest.Plum.copy(alpha = 0.25f),
-                spotColor = Nest.Plum.copy(alpha = 0.25f))
-            .clip(RoundedCornerShape(36.dp))
+            .clip(RoundedCornerShape(28.dp))
             .background(
-                if (dark) Brush.linearGradient(listOf(Nest.NightRaised, Color(0xFF4A2A3A)))
-                else Brush.linearGradient(listOf(Color(0xFFF1DFE4), Nest.Blush))
+                if (dark) Nest.NightRaised
+                else Nest.Blush
             )
     ) {
         NestMoon(
@@ -1374,9 +1349,6 @@ fun PaywallScreen(state: UiState, actions: Actions, onClose: () -> Unit = {}) {
                 val interaction = remember { MutableInteractionSource() }
                 Surface(
                     modifier = Modifier.fillMaxWidth().pressScale(interaction)
-                        .shadow(if (isSelected) 10.dp else 3.dp, RoundedCornerShape(32.dp),
-                            ambientColor = Nest.Rose.copy(alpha = 0.22f),
-                            spotColor = Nest.Rose.copy(alpha = 0.22f))
                         .clickable(interactionSource = interaction, indication = null) {
                             selected = productId
                         }
@@ -1384,7 +1356,7 @@ fun PaywallScreen(state: UiState, actions: Actions, onClose: () -> Unit = {}) {
                             contentDescription =
                                 "Select ${planName(productId)} plan, $periodLabel"
                         },
-                    shape = RoundedCornerShape(32.dp),
+                    shape = RoundedCornerShape(20.dp),
                     color = when {
                         isSelected && isDarkSurface() -> Color(0xFF5E3428)
                         isSelected -> Nest.Blush
@@ -1814,6 +1786,12 @@ fun MoreScreen(state: UiState, actions: Actions) {
                 }
                 Spacer(Modifier.height(12.dp))
                 Text(
+                    "Type: Fraunces + Manrope (SIL OFL 1.1).",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
                     "Questions? ${Links.EMAIL}",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1875,12 +1853,9 @@ fun OnboardingScreen(state: UiState, actions: Actions) {
         item {
             Box(
                 Modifier.fillMaxWidth()
-                    .shadow(12.dp, RoundedCornerShape(40.dp),
-                        ambientColor = Nest.Plum.copy(alpha = 0.35f),
-                        spotColor = Nest.Plum.copy(alpha = 0.35f))
-                    .clip(RoundedCornerShape(40.dp))
+                    .clip(RoundedCornerShape(28.dp))
                     .background(
-                        Brush.verticalGradient(listOf(Nest.Plum, Color(0xFF33202F)))
+                        Nest.Plum
                     )
             ) {
                 Column(
@@ -2024,11 +1999,8 @@ fun PrivacyTrustScreen(state: UiState, actions: Actions) {
         item {
             Box(
                 Modifier.fillMaxWidth()
-                    .shadow(10.dp, RoundedCornerShape(36.dp),
-                        ambientColor = Nest.Plum.copy(alpha = 0.35f),
-                        spotColor = Nest.Plum.copy(alpha = 0.35f))
-                    .clip(RoundedCornerShape(36.dp))
-                    .background(Brush.linearGradient(listOf(Nest.Plum, Color(0xFF33202F))))
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(Nest.Plum)
             ) {
                 NestMoon(
                     modifier = Modifier.align(Alignment.TopEnd)
@@ -2125,7 +2097,7 @@ fun WidgetShowcaseScreen(state: UiState) {
         .maxByOrNull { it.startMs }
     Column(
         Modifier.fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Nest.PlumSoft, Nest.Plum)))
+            .background(Nest.Plum)
             .padding(horizontal = 24.dp, vertical = 28.dp)
     ) {
         Eyebrow("Wednesday, Dec 23", color = Nest.HoneyGlow)
@@ -2137,14 +2109,14 @@ fun WidgetShowcaseScreen(state: UiState) {
         )
         Spacer(Modifier.height(28.dp))
         Surface(
-            shape = RoundedCornerShape(32.dp),
+            shape = RoundedCornerShape(20.dp),
             color = Nest.Paper,
-            shadowElevation = 12.dp,
+            shadowElevation = 0.dp,
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(Modifier.padding(22.dp)) {
                 Text(
-                    "☾  ${child?.name ?: "Nesthaven"}",
+                    child?.name ?: "Nesthaven",
                     style = MaterialTheme.typography.headlineSmall,
                     color = Nest.Cocoa
                 )

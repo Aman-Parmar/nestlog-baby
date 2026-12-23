@@ -20,14 +20,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bedtime
-import androidx.compose.material.icons.filled.ChildCare
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.LocalDrink
-import androidx.compose.material.icons.filled.NoteAlt
-import androidx.compose.material.icons.filled.Restaurant
-import androidx.compose.material.icons.filled.Thermostat
-import androidx.compose.material.icons.filled.WaterDrop
+import androidx.compose.material.icons.outlined.BabyChangingStation
+import androidx.compose.material.icons.outlined.Bedtime
+import androidx.compose.material.icons.outlined.ChildCare
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.LocalDrink
+import androidx.compose.material.icons.outlined.NoteAlt
+import androidx.compose.material.icons.outlined.Restaurant
+import androidx.compose.material.icons.outlined.Thermostat
+import androidx.compose.material.icons.outlined.WaterDrop
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -39,11 +40,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -103,15 +102,15 @@ fun softColorFor(type: EntryType): Color {
 }
 
 fun iconFor(type: EntryType): ImageVector = when (type) {
-    EntryType.BREAST -> Icons.Filled.Favorite
-    EntryType.BOTTLE -> Icons.Filled.LocalDrink
-    EntryType.SOLIDS -> Icons.Filled.Restaurant
-    EntryType.DIAPER -> Icons.Filled.ChildCare
-    EntryType.SLEEP -> Icons.Filled.Bedtime
-    EntryType.PUMP -> Icons.Filled.WaterDrop
-    EntryType.TUMMY -> Icons.Filled.ChildCare
-    EntryType.TEMP -> Icons.Filled.Thermostat
-    EntryType.NOTE -> Icons.Filled.NoteAlt
+    EntryType.BREAST -> Icons.Outlined.FavoriteBorder
+    EntryType.BOTTLE -> Icons.Outlined.LocalDrink
+    EntryType.SOLIDS -> Icons.Outlined.Restaurant
+    EntryType.DIAPER -> Icons.Outlined.BabyChangingStation
+    EntryType.SLEEP -> Icons.Outlined.Bedtime
+    EntryType.PUMP -> Icons.Outlined.WaterDrop
+    EntryType.TUMMY -> Icons.Outlined.ChildCare
+    EntryType.TEMP -> Icons.Outlined.Thermostat
+    EntryType.NOTE -> Icons.Outlined.NoteAlt
 }
 
 // ---------------------------------------------------------------------------
@@ -147,7 +146,7 @@ fun Modifier.pressScale(interaction: MutableInteractionSource): Modifier {
 // Signature surfaces
 // ---------------------------------------------------------------------------
 
-/** The nest panel: 32dp corners, warm paper, a whisper of shadow. */
+/** The nest panel: 20dp corners, warm paper, tint separation, no shadow. */
 @Composable
 fun NestPanel(
     modifier: Modifier = Modifier,
@@ -156,25 +155,18 @@ fun NestPanel(
     content: @Composable () -> Unit
 ) {
     Surface(
-        modifier = modifier.fillMaxWidth()
-            .shadow(elevation = 6.dp, shape = RoundedCornerShape(32.dp),
-                ambientColor = Nest.Rose.copy(alpha = 0.18f),
-                spotColor = Nest.Rose.copy(alpha = 0.18f)),
-        shape = RoundedCornerShape(32.dp),
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
         color = color
     ) {
         Column(Modifier.padding(contentPadding)) { content() }
     }
 }
 
-/** Small tracked-out label above a section — editorial, not a card title. */
+/** Section title. Sentence case, hierarchy from type — not a tracked eyebrow. */
 @Composable
-fun Eyebrow(text: String, color: Color = MaterialTheme.colorScheme.onSurfaceVariant) {
-    Text(
-        text.uppercase(),
-        style = MaterialTheme.typography.labelSmall,
-        color = color
-    )
+fun Eyebrow(text: String, color: Color = MaterialTheme.colorScheme.onSurface) {
+    Text(text, style = MaterialTheme.typography.titleMedium, color = color)
 }
 
 /** Kept for compatibility; now renders as a nest panel with an eyebrow. */
@@ -193,7 +185,7 @@ fun SectionCard(
     }
 }
 
-/** A soft stat pebble: serif number over a quiet label. */
+/** One quiet stat in a row: number over label, no tinted pebble. */
 @Composable
 fun StatPebble(
     label: String,
@@ -202,8 +194,7 @@ fun StatPebble(
     modifier: Modifier = Modifier
 ) {
     Column(
-        modifier.clip(RoundedCornerShape(24.dp)).background(tint)
-            .padding(horizontal = 8.dp, vertical = 14.dp),
+        modifier.padding(horizontal = 4.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
@@ -275,7 +266,7 @@ fun NestMoon(
             drawCircle(star.copy(alpha = 0.85f), radius = r, center = Offset(w * fx, h * fy))
         }
         // Crescent moon, upper right of the nest — a true clipped
-        // crescent so it sits cleanly on any gradient sky.
+        // crescent so it sits cleanly on any flat sky.
         val moonCenter = Offset(w * 0.60f, h * 0.34f)
         val moonR = w * 0.21f
         val moonPath = Path().apply {
@@ -447,9 +438,7 @@ fun BarChart(
                 val h = (v / maxValue) * chartH
                 if (h > 4f) {
                     drawRoundRect(
-                        brush = Brush.verticalGradient(
-                            listOf(barColor.copy(alpha = 0.75f), barColor)
-                        ),
+                        color = barColor,
                         topLeft = Offset(x, chartH - h),
                         size = Size(barW, h),
                         cornerRadius = CornerRadius(barW / 2f, barW / 2f)
@@ -526,12 +515,7 @@ fun LineChart(
                     lineTo(points.first().x, pad + h)
                     close()
                 }
-                drawPath(
-                    wash,
-                    Brush.verticalGradient(
-                        listOf(lineColor.copy(alpha = 0.28f), lineColor.copy(alpha = 0.02f))
-                    )
-                )
+                drawPath(wash, lineColor.copy(alpha = 0.14f))
                 drawPath(line, lineColor, style = Stroke(width = 5f, cap = StrokeCap.Round))
             }
             points.forEach { p ->

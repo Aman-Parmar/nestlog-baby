@@ -115,7 +115,7 @@ private fun WidgetContent(
         verticalAlignment = Alignment.Top
     ) {
         Text(
-            "☾  $childName",
+            childName,
             style = TextStyle(
                 color = onSurface, fontSize = 19.sp,
                 fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif

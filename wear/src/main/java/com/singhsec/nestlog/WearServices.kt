@@ -155,7 +155,7 @@ private fun tileLayout(
         .setWidth(DimensionBuilders.wrap())
         .setHeight(DimensionBuilders.wrap())
         .addContent(
-            Text.Builder(context, "☾  " + state.childName)
+            Text.Builder(context, state.childName)
                 .setTypography(Typography.TYPOGRAPHY_TITLE3)
                 .setColor(ColorBuilders.argb(0xFFF6CD7E.toInt()))
                 .build()

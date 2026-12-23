@@ -22,7 +22,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
@@ -35,6 +41,7 @@ import androidx.wear.compose.material.MaterialTheme
 import androidx.wear.compose.material.Scaffold
 import androidx.wear.compose.material.Text
 import androidx.wear.compose.material.TimeText
+import androidx.wear.compose.material.Typography
 import androidx.wear.compose.material.Vignette
 import androidx.wear.compose.material.VignettePosition
 import kotlinx.coroutines.delay
@@ -53,10 +60,49 @@ private val WearColors = Colors(
     onPrimary = Color(0xFF3A2A10),
     secondary = Color(0xFFF0B49B),
     onSecondary = Color(0xFF4A2415),
-    background = Color(0xFF241722),
-    onBackground = Color(0xFFF7E8D8),
+    background = Color(0xFF2B1B26),
+    onBackground = Color(0xFFFFF1E2),
     surface = Color(0xFF402A3B),
-    onSurface = Color(0xFFF7E8D8)
+    onSurface = Color(0xFFFFF1E2)
+)
+
+
+@OptIn(ExperimentalTextApi::class)
+private fun wearManrope(weight: Int) = Font(
+    R.font.manrope_var, weight = FontWeight(weight),
+    variationSettings = FontVariation.Settings(FontVariation.weight(weight))
+)
+
+@OptIn(ExperimentalTextApi::class)
+private val WearTypography = Typography(
+    title2 = TextStyle(
+        fontFamily = FontFamily(
+            Font(
+                R.font.fraunces_var, weight = FontWeight.SemiBold,
+                variationSettings = FontVariation.Settings(
+                    FontVariation.weight(600), FontVariation.Setting("opsz", 20f)
+                )
+            )
+        ),
+        fontSize = 20.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold
+    ),
+    body1 = TextStyle(
+        fontFamily = FontFamily(wearManrope(400), wearManrope(700)),
+        fontSize = 15.sp, lineHeight = 20.sp, fontFeatureSettings = "tnum"
+    ),
+    caption1 = TextStyle(
+        fontFamily = FontFamily(wearManrope(500)),
+        fontSize = 13.sp, lineHeight = 17.sp, fontFeatureSettings = "tnum"
+    ),
+    caption2 = TextStyle(
+        fontFamily = FontFamily(wearManrope(400)),
+        fontSize = 12.sp, lineHeight = 16.sp, fontFeatureSettings = "tnum"
+    ),
+    button = TextStyle(
+        fontFamily = FontFamily(wearManrope(700)),
+        fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold,
+        fontFeatureSettings = "tnum"
+    )
 )
 
 private val ChipBottle = Color(0xFF57431C) to Color(0xFFF6CD7E)
@@ -101,19 +147,19 @@ fun WearApp(initialState: WearCache.State? = null, initialCenterItemIndex: Int =
         confirmation = "$label ✓"
     }
 
-    MaterialTheme(colors = WearColors) {
+    MaterialTheme(colors = WearColors, typography = WearTypography) {
         Scaffold(
             timeText = { TimeText() },
             vignette = { Vignette(vignettePosition = VignettePosition.TopAndBottom) }
         ) {
             val listState = rememberScalingLazyListState(initialCenterItemIndex = initialCenterItemIndex)
             ScalingLazyColumn(
-                modifier = Modifier.fillMaxSize().background(Color(0xFF241722)),
+                modifier = Modifier.fillMaxSize().background(Color(0xFF2B1B26)),
                 state = listState
             ) {
                 item {
                     Text(
-                        "☾  " + state.childName,
+                        state.childName,
                         style = MaterialTheme.typography.title2,
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center,
@@ -227,8 +273,8 @@ fun WearApp(initialState: WearCache.State? = null, initialCenterItemIndex: Int =
                     val sleeping = state.sleepingSinceMs > 0
                     WearChip(
                         if (sleeping) {
-                            "☾ Wake up (${WearCache.shortAgo(state.sleepingSinceMs, now)})"
-                        } else "☾ Start sleep"
+                            "Wake up (${WearCache.shortAgo(state.sleepingSinceMs, now)})"
+                        } else "Start sleep"
                     ) {
                         log("SLEEP", "", null, if (sleeping) "Sleep saved" else "Sleep started")
                         val next = if (sleeping) 0L else System.currentTimeMillis()

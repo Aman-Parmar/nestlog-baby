@@ -10,10 +10,14 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.singhsec.nestlog.R
 import com.singhsec.nestlog.data.ThemeMode
 
 /**
@@ -26,12 +30,12 @@ import com.singhsec.nestlog.data.ThemeMode
  * no harsh dividers.
  */
 object Nest {
-    val Cream = Color(0xFFFFF6EA)
+    val Cream = Color(0xFFFFF6E8)
     val CreamDeep = Color(0xFFFBEEDD)
     val Paper = Color(0xFFFFFCF6)
     val Blush = Color(0xFFF6D9C6)
     val BlushDeep = Color(0xFFE8B394)
-    val Rose = Color(0xFFC96F52)
+    val Rose = Color(0xFFB6543C)
     val RoseDeep = Color(0xFF9C4A30)
     val Sage = Color(0xFF7D9B76)
     val SageSoft = Color(0xFFDCE8D2)
@@ -40,15 +44,15 @@ object Nest {
     val PlumSoft = Color(0xFF6E4A5E)
     val Honey = Color(0xFFE9B44C)
     val HoneySoft = Color(0xFFFBE8BE)
-    val Cocoa = Color(0xFF3B2A24)
+    val Cocoa = Color(0xFF33231D)
     val CocoaSoft = Color(0xFF7A655C)
 
-    val Night = Color(0xFF241722)
+    val Night = Color(0xFF2B1B26)
     val NightSurface = Color(0xFF33202F)
     val NightRaised = Color(0xFF402A3B)
     val NightLine = Color(0xFF54384C)
-    val Moonlight = Color(0xFFF7E8D8)
-    val MoonlightSoft = Color(0xFFD8BFA9)
+    val Moonlight = Color(0xFFFFF1E2)
+    val MoonlightSoft = Color(0xFFD8BFAE)
     val RoseGlow = Color(0xFFF0B49B)
     val SageGlow = Color(0xFFB7D3AC)
     val HoneyGlow = Color(0xFFF6CD7E)
@@ -112,65 +116,68 @@ val DarkColors = darkColorScheme(
     onError = Color(0xFF601410)
 )
 
-private val Display = FontFamily.Serif
-private val Body = FontFamily.SansSerif
-
-private val AppTypography = Typography(
-    displayLarge = TextStyle(
-        fontFamily = Display, fontSize = 56.sp, lineHeight = 60.sp,
-        fontWeight = FontWeight.SemiBold, letterSpacing = (-0.5).sp
-    ),
-    displayMedium = TextStyle(
-        fontFamily = Display, fontSize = 44.sp, lineHeight = 48.sp,
-        fontWeight = FontWeight.SemiBold, letterSpacing = (-0.5).sp
-    ),
-    headlineLarge = TextStyle(
-        fontFamily = Display, fontSize = 34.sp, lineHeight = 40.sp,
-        fontWeight = FontWeight.SemiBold
-    ),
-    headlineMedium = TextStyle(
-        fontFamily = Display, fontSize = 28.sp, lineHeight = 34.sp,
-        fontWeight = FontWeight.SemiBold
-    ),
-    headlineSmall = TextStyle(
-        fontFamily = Display, fontSize = 23.sp, lineHeight = 29.sp,
-        fontWeight = FontWeight.SemiBold
-    ),
-    titleLarge = TextStyle(
-        fontFamily = Body, fontSize = 20.sp, lineHeight = 26.sp,
-        fontWeight = FontWeight.Bold
-    ),
-    titleMedium = TextStyle(
-        fontFamily = Body, fontSize = 16.sp, lineHeight = 22.sp,
-        fontWeight = FontWeight.Bold
-    ),
-    titleSmall = TextStyle(
-        fontFamily = Body, fontSize = 14.sp, lineHeight = 19.sp,
-        fontWeight = FontWeight.Bold
-    ),
-    bodyLarge = TextStyle(fontFamily = Body, fontSize = 16.sp, lineHeight = 24.sp),
-    bodyMedium = TextStyle(fontFamily = Body, fontSize = 14.sp, lineHeight = 20.sp),
-    bodySmall = TextStyle(fontFamily = Body, fontSize = 12.5.sp, lineHeight = 17.sp),
-    labelLarge = TextStyle(
-        fontFamily = Body, fontSize = 14.sp, lineHeight = 18.sp,
-        fontWeight = FontWeight.Bold
-    ),
-    labelMedium = TextStyle(
-        fontFamily = Body, fontSize = 12.sp, lineHeight = 16.sp,
-        fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp
-    ),
-    labelSmall = TextStyle(
-        fontFamily = Body, fontSize = 11.sp, lineHeight = 14.sp,
-        fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp
+// Fraunces (display) + Manrope (text), bundled OFL variable fonts —
+// see docs/licenses/. Fraunces is instanced at SOFT 70 / WONK 1 in the
+// shipped file; opsz is set per role below. Manrope numerals are tabular.
+@OptIn(ExperimentalTextApi::class)
+private fun fraunces(weight: Int, opsz: Float) = Font(
+    R.font.fraunces_var,
+    weight = FontWeight(weight),
+    variationSettings = FontVariation.Settings(
+        FontVariation.weight(weight),
+        FontVariation.Setting("opsz", opsz)
     )
 )
 
+@OptIn(ExperimentalTextApi::class)
+private fun manrope(weight: Int) = Font(
+    R.font.manrope_var,
+    weight = FontWeight(weight),
+    variationSettings = FontVariation.Settings(FontVariation.weight(weight))
+)
+
+val DisplayFamily = FontFamily(
+    fraunces(400, 24f), fraunces(500, 24f), fraunces(600, 56f), fraunces(700, 34f)
+)
+val BodyFamily = FontFamily(manrope(400), manrope(500), manrope(700))
+
+private fun display(size: Int, lineHeight: Int, tracking: Float) = TextStyle(
+    fontFamily = FontFamily(fraunces(600, size.toFloat())),
+    fontSize = size.sp, lineHeight = lineHeight.sp,
+    fontWeight = FontWeight.SemiBold, letterSpacing = tracking.sp
+)
+
+private fun text(size: Int, weight: FontWeight, lineHeight: Int, tracking: Float = 0f) =
+    TextStyle(
+        fontFamily = BodyFamily, fontSize = size.sp, lineHeight = lineHeight.sp,
+        fontWeight = weight, letterSpacing = tracking.sp,
+        fontFeatureSettings = "tnum"
+    )
+
+private val AppTypography = Typography(
+    displayLarge = display(56, 57, -1.12f),
+    displayMedium = display(44, 46, -0.88f),
+    displaySmall = display(36, 39, -0.72f),
+    headlineLarge = display(34, 38, -0.34f),
+    headlineMedium = display(24, 28, -0.24f),
+    headlineSmall = display(20, 24, -0.2f),
+    titleLarge = text(20, FontWeight.Bold, 25),
+    titleMedium = text(16, FontWeight.Bold, 20),
+    titleSmall = text(14, FontWeight.Bold, 18),
+    bodyLarge = text(15, FontWeight.Normal, 23),
+    bodyMedium = text(14, FontWeight.Normal, 21),
+    bodySmall = text(13, FontWeight.Normal, 19),
+    labelLarge = text(14, FontWeight.Bold, 18),
+    labelMedium = text(12, FontWeight.Bold, 16, 0.96f),
+    labelSmall = text(11, FontWeight.Bold, 14, 0.88f)
+)
+
 private val AppShapes = Shapes(
-    extraSmall = RoundedCornerShape(12.dp),
+    extraSmall = RoundedCornerShape(16.dp),
     small = RoundedCornerShape(16.dp),
-    medium = RoundedCornerShape(22.dp),
+    medium = RoundedCornerShape(20.dp),
     large = RoundedCornerShape(28.dp),
-    extraLarge = RoundedCornerShape(36.dp)
+    extraLarge = RoundedCornerShape(28.dp)
 )
 
 @Composable
@@ -189,7 +196,7 @@ fun NesthavenTheme(mode: ThemeMode, content: @Composable () -> Unit) {
 }
 
 val ChildColors = listOf(
-    Color(0xFFC96F52), Color(0xFF7D9B76), Color(0xFFB98A2F),
+    Color(0xFFB6543C), Color(0xFF7D9B76), Color(0xFFB98A2F),
     Color(0xFF8A5A72), Color(0xFF5E8A8A), Color(0xFFD98CB3)
 )
 
