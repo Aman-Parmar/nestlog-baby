@@ -97,11 +97,11 @@ object PdfSummary {
     add(
         "Born ${LocalDate.ofEpochDay(child.birthEpochDay)} · ${Logic.ageLabel(child.birthEpochDay, today)} · " +
             "generated $today",
-        small, 24f
+        3, 24f
     )
     add(
         "Parent-kept logbook export. Tracking only; not medical advice or diagnosis.",
-        small, 28f
+        3, 28f
     )
 
     add("Last 7 days", 1, 20f)
