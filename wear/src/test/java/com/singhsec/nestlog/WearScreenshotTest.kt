@@ -31,7 +31,7 @@ class WearScreenshotTest {
             breastRunningSinceMs = 0L,
             pro = pro
         )
-        composeRule.setContent { WearApp(initialState = state) }
+        composeRule.setContent { WearApp(initialState = state, initialCenterItemIndex = if (sleeping) 6 else 0) }
         composeRule.onRoot().captureRoboImage(
             file = File("build/outputs/roborazzi/$name.png"),
             roborazziOptions = RoborazziOptions(

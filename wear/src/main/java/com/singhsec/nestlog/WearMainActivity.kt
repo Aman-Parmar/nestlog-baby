@@ -55,7 +55,7 @@ private val WearColors = Colors(
 )
 
 @Composable
-fun WearApp(initialState: WearCache.State? = null) {
+fun WearApp(initialState: WearCache.State? = null, initialCenterItemIndex: Int = 0) {
     val context = LocalContext.current
     var state by remember { mutableStateOf(initialState ?: WearCache.read(context)) }
     var confirmation by remember { mutableStateOf<String?>(null) }
@@ -88,7 +88,7 @@ fun WearApp(initialState: WearCache.State? = null) {
             timeText = { TimeText() },
             vignette = { Vignette(vignettePosition = VignettePosition.TopAndBottom) }
         ) {
-            val listState = rememberScalingLazyListState()
+            val listState = rememberScalingLazyListState(initialCenterItemIndex = initialCenterItemIndex)
             ScalingLazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 state = listState
@@ -113,7 +113,7 @@ fun WearApp(initialState: WearCache.State? = null) {
                     )
                 }
                 item {
-                    WearChip("🍼 Bottle 120 ml") {
+                    WearChip("🍼 Bottle 120ml") {
                         log("BOTTLE", "breastmilk", 120.0, "Bottle logged")
                         state = state.copy(lastFeedMs = System.currentTimeMillis())
                     }
