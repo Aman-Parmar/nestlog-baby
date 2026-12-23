@@ -12,6 +12,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.singhsec.nestlog.core.EntryData
+import com.singhsec.nestlog.core.EntryType
 import com.singhsec.nestlog.data.ThemeMode
 import com.singhsec.nestlog.ui.Actions
 import com.singhsec.nestlog.ui.ChartsScreen
@@ -83,6 +85,21 @@ class ScreenshotTest {
     @Test fun today() {
         val state = Demo.state(pro = true)
         capture("02-today") { Screen(state) { TodayScreen(state, Actions(), nowMs = Demo.nowMs()) } }
+    }
+
+    @Test fun todayLogging() {
+        // Dock in use: a feed timer running, one thumb from done.
+        val base = Demo.state(pro = true)
+        val now = Demo.nowMs()
+        val running = EntryData(
+            id = 9999, childId = 1, type = EntryType.BREAST,
+            startMs = now - 12 * 60_000L, endMs = null,
+            side = "L", leftMs = 12 * 60_000L, source = "phone"
+        )
+        val state = base.copy(entries = base.entries + running)
+        capture("09-today-logging") {
+            Screen(state) { TodayScreen(state, Actions(), nowMs = now) }
+        }
     }
 
     @Test fun timeline() {

@@ -166,8 +166,7 @@ fun LogDialog(
                 when (type) {
                     EntryType.BREAST -> {
                         Text(
-                            "Start the timer on a side. Switch sides anytime; " +
-                                "Nesthaven tracks left and right separately.",
+                            "Left and right tracked separately.",
                             style = MaterialTheme.typography.bodyMedium
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -226,7 +225,7 @@ fun LogDialog(
                             modifier = Modifier.fillMaxWidth()
                         ) { Text("Start sleep timer") }
                         Text(
-                            "Or log a finished sleep ending now:",
+                            "Or log finished sleep:",
                             style = MaterialTheme.typography.bodyMedium
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -260,7 +259,7 @@ fun LogDialog(
                         ) { Text("Start timer") }
                         if (type == EntryType.PUMP) {
                             Text(
-                                "You'll add the amount when you stop, or log it now:",
+                                "Amount when you stop, or log now:",
                                 style = MaterialTheme.typography.bodyMedium
                             )
                             Text(
@@ -299,7 +298,7 @@ fun LogDialog(
                             )
                         }
                         Text(
-                            "Logged for your records only. Nesthaven does not interpret readings.",
+                            "Records only — not interpreted.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -636,13 +635,13 @@ fun GrowthDialog(
                 ) { Text("Measured ${LocalDate.ofEpochDay(measuredDay)}") }
                 if (!valid) {
                     Text(
-                        "Fill at least one measurement with a plausible value.",
+                        "Fill at least one measurement.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.error
                     )
                 }
                 Text(
-                    "Fill any you measured. Stored on this phone only.",
+                    "Stored on this phone only.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

@@ -399,9 +399,7 @@ fun TodayScreen(
                         Spacer(Modifier.height(8.dp))
                         if (wake != null) {
                             Text(
-                                "Usually awake about ${Logic.formatDuration(wake.typicalAwakeMs)} " +
-                                    "between sleeps, from ${wake.sampleCount} gaps in " +
-                                    "${child?.name ?: "your baby"}'s own log.",
+                                "Usually awake ~${Logic.formatDuration(wake.typicalAwakeMs)}",
                                 style = MaterialTheme.typography.bodyLarge
                             )
                             Spacer(Modifier.height(6.dp))
@@ -410,14 +408,13 @@ fun TodayScreen(
                                 style = MaterialTheme.typography.headlineSmall
                             )
                             Text(
-                                "Estimate from your logs only — not medical guidance.",
+                                "From your logs only — not medical guidance.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         } else {
                             Text(
-                                "Keep logging sleep for a few days and Nesthaven will " +
-                                    "estimate the usual awake stretch from your own logs.",
+                                "Log a few days of sleep to see the estimate.",
                                 style = MaterialTheme.typography.bodyLarge
                             )
                         }
@@ -425,8 +422,7 @@ fun TodayScreen(
                 } else {
                     ProTeaser(
                         title = "Next nap, from your own logs",
-                        body = "Pro estimates the usual awake stretch from your baby's " +
-                            "own sleep log — no generic schedules, no medical claims.",
+                        body = "From your baby's own sleep log.",
                         actions = actions
                     )
                 }
@@ -441,8 +437,7 @@ fun TodayScreen(
                     NestPanel {
                         EmptyState(
                             "The nest is quiet",
-                            "Nothing logged yet. Tap a colour below — one thumb, " +
-                                "half-asleep friendly."
+                            "Tap a colour below to log."
                         )
                     }
                 } else {
@@ -470,11 +465,9 @@ fun TodayScreen(
                 .height(bottomClearance + 24.dp)
                 .background(
                     Brush.verticalGradient(
-                        listOf(
-                            Color.Transparent,
-                            MaterialTheme.colorScheme.background.copy(alpha = 0.92f),
-                            MaterialTheme.colorScheme.background
-                        )
+                        0f to Color.Transparent,
+                        0.45f to MaterialTheme.colorScheme.background.copy(alpha = 0.88f),
+                        1f to MaterialTheme.colorScheme.background
                     )
                 )
         )
@@ -761,8 +754,7 @@ fun TimelineScreen(
                 NestPanel {
                     EmptyState(
                         "A blank page",
-                        "Nothing logged this day. Entries will thread themselves " +
-                            "here, newest first."
+                        "Nothing logged this day."
                     )
                 }
             }
@@ -867,17 +859,11 @@ fun ChartsScreen(state: UiState, actions: Actions, nowMs: Long = rememberNow()) 
         ) {
             item {
                 Text("Patterns", style = MaterialTheme.typography.headlineLarge)
-                Text(
-                    "The rhythm of your days, from your own logs.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
             }
             item {
                 ProTeaser(
                     title = "Patterns over 7 and 30 days",
-                    body = "Pro charts feeds, bottle volume, sleep and diapers from " +
-                        "your own logs, so you can see the rhythm change week to week.",
+                    body = "Feeds, sleep, diapers and bottle, charted.",
                     actions = actions
                 )
             }
@@ -933,11 +919,6 @@ fun ChartsScreen(state: UiState, actions: Actions, nowMs: Long = rememberNow()) 
     ) {
         item {
             Text("Patterns", style = MaterialTheme.typography.headlineLarge)
-            Text(
-                "The rhythm of your days, from your own logs.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
             Spacer(Modifier.height(16.dp))
             // Segmented range control
             Row(
@@ -992,8 +973,7 @@ fun ChartsScreen(state: UiState, actions: Actions, nowMs: Long = rememberNow()) 
                 )
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    "Best day: ${trimNum(values.maxOrNull() ?: 0f)}$suffix · " +
-                        "the dashed line is your daily average.",
+                    "Best day: ${trimNum(values.maxOrNull() ?: 0f)}$suffix",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1031,7 +1011,7 @@ fun ChartsScreen(state: UiState, actions: Actions, nowMs: Long = rememberNow()) 
                 }
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    "Medians from your own logs. Descriptive only — not medical guidance.",
+                    "From your logs only — not medical guidance.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1071,20 +1051,12 @@ fun GrowthScreen(state: UiState, actions: Actions) {
     ) {
         item {
             Text("Growing", style = MaterialTheme.typography.headlineLarge)
-            Text(
-                "A keepsake curve of ${state.selectedChild?.name ?: "your baby"}, " +
-                    "measured by you.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
         }
         if (!canEdit) {
             item {
                 ProTeaser(
                     title = "Growth log & milestones",
-                    body = "Pro adds new weight, height and head-circumference entries " +
-                        "plus the milestones checklist. Anything already logged stays " +
-                        "readable below, free forever.",
+                    body = "Already logged stays readable, free forever.",
                     actions = actions
                 )
             }
@@ -1133,8 +1105,7 @@ fun GrowthScreen(state: UiState, actions: Actions) {
                 if (values.size < 2) {
                     EmptyState(
                         "The first marks",
-                        "Add at least two measurements to see the curve. Your records " +
-                            "only — Nesthaven does not interpret growth."
+                        "Add two measurements to see the curve."
                     )
                 } else {
                     LineChart(
@@ -1144,8 +1115,7 @@ fun GrowthScreen(state: UiState, actions: Actions) {
                             "latest ${trimNum(values.last())} $unit"
                     )
                     Text(
-                        "Latest measurement, in your own hand. No percentiles, " +
-                            "no interpretation — just the story so far.",
+                        "No percentiles. No interpretation.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1205,11 +1175,10 @@ fun GrowthScreen(state: UiState, actions: Actions) {
         }
         item {
             NestPanel {
-                Eyebrow("Milestones · a memory checklist")
+                Eyebrow("Milestones")
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "Not a screening tool. Every baby runs on their own clock; " +
-                        "talk to your pediatrician with any questions.",
+                    "Not a screening tool — ask your pediatrician with questions.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1377,9 +1346,7 @@ fun PaywallScreen(state: UiState, actions: Actions) {
                     )
                     Spacer(Modifier.height(12.dp))
                     Text(
-                        "Everything stays on your phone either way. Pro adds the " +
-                            "patterns, the keepsakes and room for every child — " +
-                            "your logbook is yours, free or Pro.",
+                        "Everything stays on your phone, free or Pro.",
                         style = MaterialTheme.typography.bodyLarge,
                         color = Nest.MoonlightSoft,
                         modifier = Modifier.padding(end = 72.dp)
@@ -1392,27 +1359,26 @@ fun PaywallScreen(state: UiState, actions: Actions) {
                 Eyebrow("Free forever")
                 Spacer(Modifier.height(12.dp))
                 listOf(
-                    "One child, all core logging, one-thumb dock",
-                    "Timeline, day ribbon and daily totals",
+                    "One child, all core logging",
+                    "Timeline and daily totals",
                     "Feeding reminders and home-screen widget",
-                    "Basic watch logging — bottle, breast, diaper, sleep",
-                    "CSV/JSON export and import, always"
+                    "Basic watch logging",
+                    "Export and import, always free"
                 ).forEach { line -> CheckLine(line, Nest.Sage) }
                 Spacer(Modifier.height(18.dp))
                 Eyebrow("Pro adds", color = Nest.RoseDeep)
                 Spacer(Modifier.height(12.dp))
                 listOf(
-                    "Unlimited children (twins, siblings)",
-                    "7/30-day pattern charts — feeds, sleep, diapers, bottle",
-                    "Next-nap estimate from your baby's own sleep log",
-                    "Growth keepsake curve + milestones checklist",
+                    "Unlimited children",
+                    "7/30-day pattern charts",
+                    "Next-nap estimate",
+                    "Growth curve + milestones",
                     "Pediatrician summary PDF",
-                    "Watch extras: pumping, tummy time and solids"
+                    "Watch extras"
                 ).forEach { line -> CheckLine(line, Nest.Rose) }
                 Spacer(Modifier.height(14.dp))
                 Text(
-                    "If Pro lapses, every entry stays readable and exportable. " +
-                        "Nothing is ever locked away.",
+                    "If Pro lapses, entries stay readable and exportable.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1424,8 +1390,7 @@ fun PaywallScreen(state: UiState, actions: Actions) {
                     Eyebrow("You're Pro", color = Nest.SageDeep)
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "Thanks for supporting a private, ad-free logbook. " +
-                            "Manage or cancel anytime in Google Play subscriptions.",
+                        "Manage or cancel in Google Play subscriptions.",
                         style = MaterialTheme.typography.bodyLarge
                     )
                 }
@@ -1490,9 +1455,9 @@ fun PaywallScreen(state: UiState, actions: Actions) {
                             Text(periodLabel, style = MaterialTheme.typography.bodyLarge)
                             Text(
                                 when (productId) {
-                                    Products.ANNUAL -> "Best value — about $3.33 a month"
+                                    Products.ANNUAL -> "Best value"
                                     Products.MONTHLY -> "Flexible, cancel anytime"
-                                    else -> "Pay once, keep it for every baby"
+                                    else -> "Pay once"
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1571,11 +1536,6 @@ fun MoreScreen(state: UiState, actions: Actions) {
     ) {
         item {
             Text("The nest", style = MaterialTheme.typography.headlineLarge)
-            Text(
-                "Children, settings and your data — all on this phone.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
         }
         item {
             NestPanel {
@@ -1623,8 +1583,7 @@ fun MoreScreen(state: UiState, actions: Actions) {
                 if (!state.isPro) {
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "Free includes one child. Pro adds unlimited children; " +
-                            "existing children are never locked.",
+                        "Free: one child. Existing children are never locked.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1636,8 +1595,7 @@ fun MoreScreen(state: UiState, actions: Actions) {
                 Eyebrow("Settings")
                 Spacer(Modifier.height(8.dp))
                 SettingRow(
-                    title = "Imperial units",
-                    subtitle = "Ounces, pounds and °F instead of metric.",
+                    title = "Imperial units (oz, lb, °F)",
                     checked = settings.imperial
                 ) { v -> actions.onUpdateSettings { it.copy(imperial = v) } }
                 Spacer(Modifier.height(14.dp))
@@ -1662,7 +1620,6 @@ fun MoreScreen(state: UiState, actions: Actions) {
                 Spacer(Modifier.height(14.dp))
                 SettingRow(
                     title = "Feeding reminder",
-                    subtitle = "A gentle nudge if no feed is logged for a while.",
                     checked = settings.reminderEnabled
                 ) { v ->
                     actions.onSetReminder(v, settings.reminderHours)
@@ -1683,7 +1640,7 @@ fun MoreScreen(state: UiState, actions: Actions) {
                 Spacer(Modifier.height(14.dp))
                 SettingRow(
                     title = "App lock",
-                    subtitle = "Require fingerprint, face or device PIN to open Nesthaven.",
+                    subtitle = "Fingerprint, face or device PIN.",
                     checked = settings.appLock
                 ) { v -> actions.onSetAppLock(v) }
             }
@@ -1693,8 +1650,7 @@ fun MoreScreen(state: UiState, actions: Actions) {
                 Eyebrow("Your data")
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    "Export and import are always free. Files go where you put " +
-                        "them; Nesthaven has no server and no INTERNET permission.",
+                    "Always free. No server, no INTERNET permission.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1739,13 +1695,12 @@ fun MoreScreen(state: UiState, actions: Actions) {
                 Spacer(Modifier.height(10.dp))
                 if (state.isPro) {
                     Text(
-                        "Pro is active. Thank you for keeping the nest ad-free.",
+                        "Pro is active.",
                         style = MaterialTheme.typography.bodyLarge
                     )
                 } else {
                     Text(
-                        "Charts, growth, milestones, next-nap estimates, PDF " +
-                            "summaries and unlimited children.",
+                        "Charts, growth, milestones and more.",
                         style = MaterialTheme.typography.bodyLarge
                     )
                     Spacer(Modifier.height(14.dp))
@@ -1771,18 +1726,15 @@ fun MoreScreen(state: UiState, actions: Actions) {
                 Eyebrow("About & privacy")
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    "Nesthaven is a private logbook for parents. No account, no " +
-                        "ads, no analytics. Everything you log stays in this app " +
-                        "on your phone unless you export it yourself. The watch " +
-                        "talks only to your phone.",
+                    "No account, no ads, no analytics. Your logs stay on this " +
+                        "phone unless you export them. The watch talks only to " +
+                        "your phone.",
                     style = MaterialTheme.typography.bodyLarge
                 )
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    "Not a medical device. Nesthaven does not provide medical " +
-                        "advice, diagnosis, feeding recommendations, or " +
-                        "developmental assessment. Estimates come from your own " +
-                        "logs. Talk to your pediatrician with any health questions.",
+                    "Not a medical device — no advice, diagnosis or assessment. " +
+                        "Talk to your pediatrician with health questions.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1891,10 +1843,7 @@ fun OnboardingScreen(state: UiState, actions: Actions) {
                     )
                     Spacer(Modifier.height(14.dp))
                     Text(
-                        "Feeds, diapers and sleep — logged one-handed at 3am. " +
-                            "No account, no ads, and your baby's data never leaves " +
-                            "this phone. Nesthaven doesn't even hold the " +
-                            "INTERNET permission.",
+                        "No account. No ads. Data never leaves this phone.",
                         style = MaterialTheme.typography.bodyLarge,
                         color = Nest.MoonlightSoft,
                         textAlign = TextAlign.Center
