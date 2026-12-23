@@ -130,7 +130,7 @@ fun WearApp(initialState: WearCache.State? = null, initialCenterItemIndex: Int =
                         Chip(
                             onClick = { bottleMl = (bottleMl - 10).coerceAtLeast(10.0) },
                             label = { Text("−") },
-                            modifier = Modifier.weight(0.5f),
+                            modifier = Modifier.weight(0.6f),
                             colors = ChipDefaults.secondaryChipColors()
                         )
                         Chip(
@@ -139,13 +139,13 @@ fun WearApp(initialState: WearCache.State? = null, initialCenterItemIndex: Int =
                                 state = state.copy(lastFeedMs = System.currentTimeMillis())
                             },
                             label = { Text("🍼 Bottle $amountLabel") },
-                            modifier = Modifier.weight(3f),
+                            modifier = Modifier.weight(2f),
                             colors = ChipDefaults.primaryChipColors()
                         )
                         Chip(
                             onClick = { bottleMl = (bottleMl + 10).coerceAtMost(400.0) },
                             label = { Text("+") },
-                            modifier = Modifier.weight(0.5f),
+                            modifier = Modifier.weight(0.6f),
                             colors = ChipDefaults.secondaryChipColors()
                         )
                     }
