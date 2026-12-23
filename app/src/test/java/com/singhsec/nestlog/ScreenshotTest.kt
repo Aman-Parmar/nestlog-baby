@@ -87,7 +87,7 @@ class ScreenshotTest {
 
     @Test fun timeline() {
         val state = Demo.state(pro = true)
-        capture("03-timeline") { Screen(state) { TimelineScreen(state, Actions()) } }
+        capture("03-timeline") { Screen(state) { TimelineScreen(state, Actions(), initialDayOffset = 1L) } }
     }
 
     @Test fun charts() {

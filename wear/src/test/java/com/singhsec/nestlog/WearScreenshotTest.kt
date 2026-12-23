@@ -5,6 +5,7 @@ import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -22,6 +23,15 @@ import java.io.File
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w192dp-h192dp-xxhdpi", sdk = [35])
 class WearScreenshotTest {
+
+    @Before
+    fun warmUp() {
+        // First activity launch in the process renders blank under
+        // Robolectric; burn it here so captures show real content.
+        val controller = Robolectric.buildActivity(WearMainActivity::class.java).setup()
+        shadowOf(Looper.getMainLooper()).idle()
+        controller.pause().stop().destroy()
+    }
 
     private fun capture(name: String, sleeping: Boolean, pro: Boolean) {
         val context = ApplicationProvider.getApplicationContext<Context>()

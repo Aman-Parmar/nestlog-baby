@@ -351,8 +351,8 @@ fun EntryRow(entry: EntryData, state: UiState, nowMs: Long, actions: Actions) {
 }
 
 @Composable
-fun TimelineScreen(state: UiState, actions: Actions, nowMs: Long = rememberNow()) {
-    var dayOffset by remember { mutableStateOf(0L) }
+fun TimelineScreen(state: UiState, actions: Actions, nowMs: Long = rememberNow(), initialDayOffset: Long = 0L) {
+    var dayOffset by remember { mutableStateOf(initialDayOffset) }
     val zone = ZoneId.systemDefault()
     val date = LocalDate.now(zone).minusDays(dayOffset)
     val from = Logic.dayStartMs(date, zone)
