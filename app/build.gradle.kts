@@ -38,7 +38,10 @@ android {
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
-            all { it.systemProperty("robolectric.dependency.repo.id", "mavenCentral") }
+            all {
+                it.systemProperty("robolectric.dependency.repo.id", "mavenCentral")
+                it.testLogging { events("passed", "failed", "skipped") }
+            }
         }
     }
     packaging { resources { excludes += "/META-INF/{AL2.0,LGPL2.1}" } }

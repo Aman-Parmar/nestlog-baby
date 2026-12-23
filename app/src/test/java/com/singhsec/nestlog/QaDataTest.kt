@@ -68,7 +68,7 @@ class QaDataTest {
     }
 
     // ---- Room DAO ----
-    @Test(timeout = 60_000) fun daoCrudAndQueries() = runBlocking {
+    @Test(timeout = 30_000) fun daoCrudAndQueries() = runBlocking {
         val c1 = child("Maya"); val c2 = child("Leo")
         assertEquals(listOf("Maya", "Leo"), dao.children().map { it.name })
         dao.updateChild(dao.children()[0].copy(name = "Maya Rose"))
@@ -86,7 +86,7 @@ class QaDataTest {
         Unit
     }
 
-    @Test(timeout = 60_000) fun daoLatestRunningAndSource() = runBlocking {
+    @Test(timeout = 30_000) fun daoLatestRunningAndSource() = runBlocking {
         val c1 = child()
         val now = System.currentTimeMillis()
         dao.insertEntry(EntryEntity(childId = c1, type = "BOTTLE", startMs = now - 9000, amountMl = 90.0, source = "watch:evt-1"))
@@ -112,7 +112,7 @@ class QaDataTest {
         Unit
     }
 
-    @Test(timeout = 60_000) fun daoGrowthMilestonesAndCascadeDeletes() = runBlocking {
+    @Test(timeout = 30_000) fun daoGrowthMilestonesAndCascadeDeletes() = runBlocking {
         val c1 = child(); val c2 = child("Leo")
         dao.insertGrowth(GrowthEntity(childId = c1, atMs = 2000, weightKg = 5.0))
         val g1 = dao.insertGrowth(GrowthEntity(childId = c1, atMs = 1000, weightKg = 4.0))
@@ -138,7 +138,7 @@ class QaDataTest {
         Unit
     }
 
-    @Test(timeout = 60_000) fun runningTimerSurvivesDbReopen() {
+    @Test(timeout = 30_000) fun runningTimerSurvivesDbReopen() {
         // Process-death restore: file DB closed and reopened, timer still running.
         val name = "qa-reopen-${System.nanoTime()}.db"
         val start = System.currentTimeMillis() - 20 * 60_000L
@@ -161,7 +161,7 @@ class QaDataTest {
     }
 
     // ---- Settings ----
-    @Test(timeout = 60_000) fun settingsRoundTripAndConcurrency() = runBlocking {
+    @Test(timeout = 30_000) fun settingsRoundTripAndConcurrency() = runBlocking {
         settings.update {
             it.copy(imperial = true, themeMode = ThemeMode.DARK, reminderEnabled = true,
                 reminderHours = 4f, appLock = true, onboarded = true, selectedChildId = 42,
@@ -196,7 +196,7 @@ class QaDataTest {
         event: String = "evt-${System.nanoTime()}", kind: String? = null
     ) = "$type|$subtype|$amount|$ts|$childId|$event" + (kind?.let { "|$it" } ?: "")
 
-    @Test(timeout = 60_000) fun handleLogInstantTypesAndValidation() = runBlocking {
+    @Test(timeout = 30_000) fun handleLogInstantTypesAndValidation() = runBlocking {
         val c1 = child()
         val now = System.currentTimeMillis()
         PhoneWearListenerService.handleLog(app, payload("BOTTLE", "formula", "120.0", now, c1))
@@ -218,7 +218,7 @@ class QaDataTest {
         Unit
     }
 
-    @Test(timeout = 60_000) fun handleLogClockSkewAndPinnedChild() = runBlocking {
+    @Test(timeout = 30_000) fun handleLogClockSkewAndPinnedChild() = runBlocking {
         val c1 = child("Maya"); val c2 = child("Leo")
         settings.update { it.copy(selectedChildId = c1) }
         val now = System.currentTimeMillis()
@@ -236,7 +236,7 @@ class QaDataTest {
         Unit
     }
 
-    @Test(timeout = 60_000) fun handleLogTimerToggleAndStopRedelivery() = runBlocking {
+    @Test(timeout = 30_000) fun handleLogTimerToggleAndStopRedelivery() = runBlocking {
         val c1 = child()
         val now = System.currentTimeMillis()
         // Start sleep, redeliver same start event (dedupe), stop, redeliver stop
@@ -255,7 +255,7 @@ class QaDataTest {
         Unit
     }
 
-    @Test(timeout = 60_000) fun handleLogBreastSideSegments() = runBlocking {
+    @Test(timeout = 30_000) fun handleLogBreastSideSegments() = runBlocking {
         val c1 = child()
         val now = System.currentTimeMillis()
         PhoneWearListenerService.handleLog(app, payload("BREAST", "R", "", now - 20 * 60_000, c1, "b-start"))
@@ -268,7 +268,7 @@ class QaDataTest {
         Unit
     }
 
-    @Test(timeout = 60_000) fun handleLogProGateAndWidgetKind() = runBlocking {
+    @Test(timeout = 30_000) fun handleLogProGateAndWidgetKind() = runBlocking {
         val c1 = child()
         val now = System.currentTimeMillis()
         // Free: watch extras rejected phone-side.
@@ -289,14 +289,14 @@ class QaDataTest {
         Unit
     }
 
-    @Test(timeout = 60_000) fun handleLogNoChildIsNoop() = runBlocking {
+    @Test(timeout = 30_000) fun handleLogNoChildIsNoop() = runBlocking {
         PhoneWearListenerService.handleLog(app, payload("DIAPER", "wet"))
         assertTrue(dao.allEntries().isEmpty())
         Unit
     }
 
     // ---- ViewModel ----
-    @Test(timeout = 60_000) fun viewModelChildAndLoggingFlow() {
+    @Test(timeout = 30_000) fun viewModelChildAndLoggingFlow() {
         val vm = AppViewModel(app)
         await("loaded") { vm.state.value.loaded }
         vm.addChild("  Maya  ", LocalDate.now().minusDays(30).toEpochDay())
@@ -326,7 +326,7 @@ class QaDataTest {
         await("renamed blank to Baby") { vm.state.value.children[0].name == "Baby" }
     }
 
-    @Test(timeout = 60_000) fun viewModelTimers() {
+    @Test(timeout = 30_000) fun viewModelTimers() {
         val vm = AppViewModel(app)
         await("loaded") { vm.state.value.loaded }
         vm.addChild("Maya", LocalDate.now().minusDays(30).toEpochDay())
@@ -364,7 +364,7 @@ class QaDataTest {
         }
     }
 
-    @Test(timeout = 60_000) fun viewModelGrowthMilestonesDeleteChild() {
+    @Test(timeout = 30_000) fun viewModelGrowthMilestonesDeleteChild() {
         val vm = AppViewModel(app)
         await("loaded") { vm.state.value.loaded }
         vm.addChild("Maya", LocalDate.now().minusDays(90).toEpochDay())
@@ -388,7 +388,7 @@ class QaDataTest {
         }
     }
 
-    @Test(timeout = 60_000) fun viewModelImportExportAndCsv() {
+    @Test(timeout = 30_000) fun viewModelImportExportAndCsv() {
         val vm = AppViewModel(app)
         await("loaded") { vm.state.value.loaded }
         val bundle = ExportFormat.Bundle(
@@ -434,7 +434,7 @@ class QaDataTest {
         assertTrue(vm.state.value.children.any { it.name == "Baby" })
     }
 
-    @Test(timeout = 60_000) fun viewModelSeedDemoNoFutureEntries() {
+    @Test(timeout = 30_000) fun viewModelSeedDemoNoFutureEntries() {
         val vm = AppViewModel(app)
         await("loaded") { vm.state.value.loaded }
         var done = false
@@ -450,7 +450,7 @@ class QaDataTest {
         assertTrue(vm.state.value.entries.any { it.type == EntryType.PUMP })
     }
 
-    @Test(timeout = 60_000) fun viewModelStaleSelectedChildFallsBack() {
+    @Test(timeout = 30_000) fun viewModelStaleSelectedChildFallsBack() {
         val vm = AppViewModel(app)
         await("loaded") { vm.state.value.loaded }
         vm.addChild("Maya", LocalDate.now().minusDays(10).toEpochDay())

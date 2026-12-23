@@ -538,7 +538,7 @@ class QaComposeTest {
         assertEquals(listOf(EntryType.BREAST to "R"), started)
     }
 
-    @Test(timeout = 30_000) fun logBottleSave() {
+    @Test(timeout = 20_000) fun logBottleSave() {
         val (logged, _, _) = logDialog(EntryType.BOTTLE)
         clickText("Formula")
         clickText("Save")
@@ -547,7 +547,7 @@ class QaComposeTest {
         assertEquals("formula", logged[0].subtype)
     }
 
-    @Test(timeout = 30_000) fun logDiaperSave() {
+    @Test(timeout = 20_000) fun logDiaperSave() {
         val (logged, _, _) = logDialog(EntryType.DIAPER)
         clickText("Both")
         clickText("Save")
@@ -577,14 +577,14 @@ class QaComposeTest {
         assertEquals(120.0, logged[0].amountMl!!, 0.001)
     }
 
-    @Test(timeout = 30_000) fun logSolidsAndNote() {
+    @Test(timeout = 20_000) fun logSolidsAndNote() {
         val (logged, _, _) = logDialog(EntryType.SOLIDS)
         setField(0, "sweet potato")
         clickText("Save")
         assertEquals("sweet potato", logged[0].note)
     }
 
-    @Test(timeout = 30_000) fun logTempValidationImperial() {
+    @Test(timeout = 20_000) fun logTempValidationImperial() {
         val (logged, _, _) = logDialog(EntryType.TEMP, imperial = true)
 setField(0, "200")
         rule.onNodeWithText("Save").assertIsNotEnabled()
@@ -602,7 +602,7 @@ setField(0, "200")
     }
 
     // ---- Edit dialog ----
-    @Test(timeout = 30_000) fun editEntrySaveAndClearFields() {
+    @Test(timeout = 20_000) fun editEntrySaveAndClearFields() {
         var saved: EntryData? = null
         val state = Demo.state(pro = true)
         val entry = EntryData(
@@ -624,7 +624,7 @@ setField(0, "")
         assertNull(saved!!.amountMl)
     }
 
-    @Test(timeout = 30_000) fun editEntryInvalidAmountAndDeleteConfirm() {
+    @Test(timeout = 20_000) fun editEntryInvalidAmountAndDeleteConfirm() {
         var deleted: EntryData? = null
         val state = Demo.state(pro = true)
         val entry = EntryData(
@@ -644,7 +644,7 @@ setField(0, "99999")
         assertEquals(5L, deleted!!.id)
     }
 
-    @Test(timeout = 30_000) fun editEntryTimeShiftValidation() {
+    @Test(timeout = 20_000) fun editEntryTimeShiftValidation() {
         val state = Demo.state(pro = true)
         // Entry ending 2 minutes ago: shifting start +5m repeatedly past end invalidates.
         val entry = EntryData(
@@ -664,7 +664,7 @@ setField(0, "99999")
     }
 
     // ---- Child / growth / pump-stop / confirm dialogs ----
-    @Test(timeout = 30_000) fun childDialogSave() {
+    @Test(timeout = 20_000) fun childDialogSave() {
         var saved: Pair<String, Long>? = null
         rule.setContent {
             Wrap { ChildDialog(null, onDismiss = {}, onSave = { n, d -> saved = n to d }) }
@@ -674,7 +674,7 @@ setField(0, "99999")
         assertEquals("Leo", saved!!.first)
     }
 
-    @Test(timeout = 30_000) fun growthDialogValidationAndImperialSave() {
+    @Test(timeout = 20_000) fun growthDialogValidationAndImperialSave() {
         var saved: GrowthData? = null
         val base = Demo.state(pro = true)
         val state = base.copy(settings = base.settings.copy(imperial = true))
@@ -690,7 +690,7 @@ setField(0, "12.5") // lb
         assertNull(saved!!.headCm)
     }
 
-    @Test(timeout = 30_000) fun growthDialogInvalidRange() {
+    @Test(timeout = 20_000) fun growthDialogInvalidRange() {
         val state = Demo.state(pro = true)
         rule.setContent { Wrap(state) { GrowthDialog(state, onDismiss = {}, onSave = {}) } }
         setField(0, "500")
