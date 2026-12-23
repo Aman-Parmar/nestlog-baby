@@ -1,0 +1,17 @@
+# Alt text (≤140 chars each)
+
+- icon-512.png: "Gold crescent moon over a nest with an egg, on deep plum."
+- feature-graphic-1024x500.png: "One thumb at 3am. Nesthaven today screen showing time since last feed."
+- phone/01-today-hero.png: "Maya, 2 months old. 2h 50m since last feed, next nap around 7:45 PM, today's feeds, diapers and sleep."
+- phone/02-one-tap-log.png: "Feed timer running at 12 minutes with Switch side and Stop, above the Feed, Bottle, Diaper, Sleep dock."
+- phone/03-timeline.png: "Today's timeline: feeds, diapers and sleep threaded through the day with daily totals."
+- phone/04-patterns.png: "Pattern charts for feeds, sleep and diapers with Maya's usual rhythm."
+- phone/05-growing.png: "Growth curve with weight measurements and milestones checklist."
+- phone/06-widget.png: "Home-screen widget: last feed and diaper times with Bottle, Wet diaper, Dirty diaper and Sleep buttons."
+- phone/07-privacy-export.png: "Nothing leaves this phone. No account, no INTERNET permission, export backup always free."
+- phone/08-onboarding.png: "Welcome to Nesthaven. A quiet logbook for loud nights. No account, no ads."
+- headline-variant/01-today-hero.png: "Log it one-handed. Nesthaven today screen with time since last feed."
+- headline-variant/02-one-tap-log.png: "Feed, diaper, sleep. One tap. Running feed timer above the logging dock."
+- headline-variant/03-timeline.png: "The whole day, at a glance. Timeline of feeds, diapers and sleep."
+- wear/01-watch-home.png: "Watch home: Maya, last feed and diaper, one-tap Bottle, Breast, Diaper and Sleep."
+- wear/02-watch-sleeping.png: "Watch showing Maya sleeping with elapsed time and a Wake button."

@@ -107,6 +107,23 @@ class ScreenshotTest {
         }
     }
 
+    // Dock close-up for Play screenshot 02: narrower viewport renders
+    // the running timer + one-thumb dock bigger, still 9:16.
+    @Config(qualifiers = "w300dp-h533dp-xxhdpi", sdk = [35])
+    @Test fun dockCloseup() {
+        val base = Demo.state(pro = true)
+        val now = Demo.nowMs()
+        val running = EntryData(
+            id = 9999, childId = 1, type = EntryType.BREAST,
+            startMs = now - 12 * 60_000L, endMs = null,
+            side = "L", leftMs = 12 * 60_000L, source = "phone"
+        )
+        val state = base.copy(entries = base.entries + running)
+        capture("13-dock-closeup") {
+            Screen(state) { TodayScreen(state, Actions(), nowMs = now) }
+        }
+    }
+
     @Test fun timeline() {
         val state = Demo.state(pro = true)
         capture("03-timeline") { Screen(state) { TimelineScreen(state, Actions(), nowMs = Demo.nowMs(), initialDayOffset = 1L) } }

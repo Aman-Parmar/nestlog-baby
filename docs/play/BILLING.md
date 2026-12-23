@@ -25,3 +25,9 @@ Create exactly these in Play Console (Monetize → Products). IDs must match
 - No server-side receipt validation (no server). Acceptable for a consumer
   unlock; do not add a server just for this.
 - Test with license testers + Play Billing test instruments before release.
+
+## Trial length (Play Console, post-launch test)
+Ship with the 7-day annual trial. Post-launch, A/B test a 14-day trial
+offer (matches Huckleberry; longer trials convert better in RevenueCat
+2026 data) via a second offer on `nesthaven_pro_annual` — Console-only
+change, no app update. Watch refund rate alongside conversion.

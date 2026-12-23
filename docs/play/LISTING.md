@@ -3,8 +3,8 @@
 ## Title (27/30 chars)
 Nesthaven: Private Baby Log
 
-## Short description (77/80 chars)
-Private baby tracker: feeds, diapers, sleep. No account, no ads, no cloud.
+## Short description (72/80 chars)
+Feeds, diapers, sleep — one thumb. No account. Nothing leaves your phone.
 
 ## Full description (under 4,000 chars)
 
@@ -64,5 +64,7 @@ private baby app, offline baby tracker, Wear OS baby tracker
 ## Graphics
 - Icon: docs/play/icon-512.png (512×512)
 - Feature graphic: docs/play/feature-graphic-1024x500.png (1024×500)
-- Phone screenshots: docs/screenshots/phone/*.png (8)
-- Wear screenshots: docs/screenshots/wear/*.png (2)
+- Phone screenshots: docs/play/screenshots/phone/*.png (8, 1080×1920, story order)
+- Headline variant (Store Listing Experiment): docs/play/screenshots/headline-variant/*.png (01–03)
+- Wear screenshots: docs/play/screenshots/wear/*.png (2, 576×576)
+- Alt text: docs/play/ALT-TEXT.md
