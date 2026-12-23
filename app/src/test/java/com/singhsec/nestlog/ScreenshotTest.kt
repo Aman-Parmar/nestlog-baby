@@ -13,7 +13,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.performScrollToIndex
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -130,7 +130,7 @@ class ScreenshotTest {
             "13-dock-closeup",
             beforeCapture = {
                 // hero, rhythm, then the running-timer banner above the dock
-                composeRule.onNode(hasScrollAction()).performScrollToIndex(2)
+                composeRule.onNode(hasScrollToIndexAction()).performScrollToIndex(2)
             }
         ) {
             Screen(state) { TodayScreen(state, Actions(), nowMs = now) }
