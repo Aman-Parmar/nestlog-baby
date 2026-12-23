@@ -89,6 +89,7 @@ import com.singhsec.nestlog.ui.NesthavenTheme
 import com.singhsec.nestlog.ui.OnboardingScreen
 import com.singhsec.nestlog.ui.PumpStopDialog
 import com.singhsec.nestlog.ui.PaywallScreen
+import com.singhsec.nestlog.ui.PrivacyTrustScreen
 import com.singhsec.nestlog.ui.TimelineScreen
 import com.singhsec.nestlog.ui.TodayScreen
 import kotlinx.coroutines.Dispatchers
@@ -130,6 +131,7 @@ private fun NesthavenRoot(vm: AppViewModel, activity: FragmentActivity) {
 
     var tab by rememberSaveable { mutableStateOf(Tab.TODAY) }
     var showPaywall by remember { mutableStateOf(false) }
+    var showPrivacy by remember { mutableStateOf(false) }
     var logType by remember { mutableStateOf<EntryType?>(null) }
     var editEntry by remember { mutableStateOf<EntryData?>(null) }
     var childDialogFor by remember { mutableStateOf<ChildData?>(null) }
@@ -283,6 +285,7 @@ private fun NesthavenRoot(vm: AppViewModel, activity: FragmentActivity) {
         onSwitchSide = { vm.switchBreastSide(it) },
         onEditEntry = { editEntry = it },
         onOpenPaywall = { showPaywall = true },
+        onOpenPrivacy = { showPrivacy = true },
         onToggleMilestone = { key, done -> vm.toggleMilestone(key, done) },
         onAddGrowthClick = { showGrowthDialog = true },
         onDeleteGrowth = { id ->
@@ -368,6 +371,7 @@ private fun NesthavenRoot(vm: AppViewModel, activity: FragmentActivity) {
     }
 
     BackHandler(enabled = showPaywall) { showPaywall = false }
+    BackHandler(enabled = showPrivacy) { showPrivacy = false }
 
     Scaffold(
         topBar = { ChildHeader(state, actions) },
@@ -398,7 +402,7 @@ private fun NesthavenRoot(vm: AppViewModel, activity: FragmentActivity) {
                                         if (dark) Nest.NightRaised else Nest.Blush
                                     } else Color.Transparent
                                 )
-                                .clickable { tab = t; showPaywall = false }
+                                .clickable { tab = t; showPaywall = false; showPrivacy = false }
                                 .padding(horizontal = if (selected) 16.dp else 13.dp, vertical = 11.dp)
                                 .semantics { contentDescription = t.label },
                             verticalAlignment = Alignment.CenterVertically
@@ -426,7 +430,9 @@ private fun NesthavenRoot(vm: AppViewModel, activity: FragmentActivity) {
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             if (showPaywall) {
-                PaywallScreen(state, actions)
+                PaywallScreen(state, actions, onClose = { showPaywall = false })
+            } else if (showPrivacy) {
+                PrivacyTrustScreen(state, actions)
             } else when (tab) {
                 Tab.TODAY -> TodayScreen(state, actions)
                 Tab.TIMELINE -> TimelineScreen(state, actions)

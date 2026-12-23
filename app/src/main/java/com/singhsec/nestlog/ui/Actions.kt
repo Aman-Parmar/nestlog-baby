@@ -15,6 +15,7 @@ data class Actions(
     val onSwitchSide: (EntryData) -> Unit = {},
     val onEditEntry: (EntryData) -> Unit = {},
     val onOpenPaywall: () -> Unit = {},
+    val onOpenPrivacy: () -> Unit = {},
     val onToggleMilestone: (String, Boolean) -> Unit = { _, _ -> },
     val onAddGrowthClick: () -> Unit = {},
     val onDeleteGrowth: (Long) -> Unit = {},

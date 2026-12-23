@@ -6,6 +6,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -24,6 +27,8 @@ import com.singhsec.nestlog.ui.MoreScreen
 import com.singhsec.nestlog.ui.NesthavenTheme
 import com.singhsec.nestlog.ui.OnboardingScreen
 import com.singhsec.nestlog.ui.PaywallScreen
+import com.singhsec.nestlog.ui.PrivacyTrustScreen
+import com.singhsec.nestlog.ui.WidgetShowcaseScreen
 import com.singhsec.nestlog.ui.TimelineScreen
 import com.singhsec.nestlog.ui.TodayScreen
 import com.singhsec.nestlog.ui.UiState
@@ -36,7 +41,7 @@ import java.io.File
 
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(qualifiers = "w411dp-h891dp-xxhdpi", sdk = [35])
+@Config(qualifiers = "w411dp-h731dp-xxhdpi", sdk = [35]) // 9:16 Play format
 class ScreenshotTest {
 
     @get:Rule
@@ -125,6 +130,32 @@ class ScreenshotTest {
     @Test fun settings() {
         val state = Demo.state(pro = true)
         capture("07-settings-data") { Screen(state) { MoreScreen(state, Actions()) } }
+    }
+
+    @Test fun widget() {
+        val state = Demo.state(pro = true)
+        capture("10-widget") {
+            NesthavenTheme(ThemeMode.LIGHT) {
+                Surface(modifier = Modifier.fillMaxSize()) { WidgetShowcaseScreen(state) }
+            }
+        }
+    }
+
+    @Test fun privacy() {
+        val state = Demo.state(pro = true)
+        capture("11-privacy") { Screen(state) { PrivacyTrustScreen(state, Actions()) } }
+    }
+
+    @Test fun todayLargeText() {
+        val state = Demo.state(pro = true)
+        capture("12-today-large-text") {
+            val density = LocalDensity.current
+            CompositionLocalProvider(
+                LocalDensity provides Density(density.density, fontScale = 1.3f)
+            ) {
+                Screen(state) { TodayScreen(state, Actions(), nowMs = Demo.nowMs()) }
+            }
+        }
     }
 
     @Test fun todayDark() {

@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
@@ -1304,52 +1305,193 @@ fun ProTeaser(title: String, body: String, actions: Actions) {
  * this is a privacy product for parents.
  */
 @Composable
-fun PaywallScreen(state: UiState, actions: Actions) {
+fun PaywallScreen(state: UiState, actions: Actions, onClose: () -> Unit = {}) {
     val fallback = listOf(
-        Triple(Products.ANNUAL, "$39.99", "per year · 7-day free trial"),
+        Triple(Products.ANNUAL, "$39.99", "per year"),
         Triple(Products.MONTHLY, "$6.99", "per month"),
         Triple(Products.LIFETIME, "$79.99", "one-time, yours for good")
     )
+    // Annual preselected; tapping a plan only selects it — purchase
+    // happens on the explicit CTA below.
+    var selected by remember { mutableStateOf(Products.ANNUAL) }
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
-            Box(
-                Modifier.fillMaxWidth()
-                    .shadow(10.dp, RoundedCornerShape(36.dp),
-                        ambientColor = Nest.Plum.copy(alpha = 0.35f),
-                        spotColor = Nest.Plum.copy(alpha = 0.35f))
-                    .clip(RoundedCornerShape(36.dp))
-                    .background(
-                        Brush.linearGradient(listOf(Nest.Plum, Color(0xFF33202F)))
-                    )
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                NestMoon(
-                    modifier = Modifier.align(Alignment.TopEnd)
-                        .size(width = 138.dp, height = 96.dp)
-                        .padding(top = 12.dp, end = 14.dp),
-                    sky = Nest.Plum,
-                    moon = Nest.HoneyGlow,
-                    nest = Nest.RoseGlow,
-                    egg = Nest.Moonlight,
-                    star = Nest.HoneyGlow
-                )
-                Column(Modifier.padding(26.dp)) {
-                    Eyebrow("Nesthaven Pro", color = Nest.HoneyGlow)
+                Eyebrow("Nesthaven Pro", color = Nest.RoseDeep)
+                IconButton(onClick = onClose) {
+                    Icon(Icons.Filled.Close, contentDescription = "Close Pro plans")
+                }
+            }
+            Text(
+                "Depth, never hostage.",
+                style = MaterialTheme.typography.displaySmall
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "Everything stays on your phone, free or Pro.",
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        if (state.isPro) {
+            item {
+                NestPanel(color = softColorFor(EntryType.TUMMY)) {
+                    Eyebrow("You're Pro", color = Nest.SageDeep)
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "Depth,\nnever hostage.",
-                        style = MaterialTheme.typography.displayMedium,
-                        color = Nest.Moonlight
+                        "Manage or cancel in Google Play subscriptions.",
+                        style = MaterialTheme.typography.bodyLarge
                     )
-                    Spacer(Modifier.height(12.dp))
+                }
+            }
+        } else {
+            items(fallback) { (productId, fallbackPrice, period) ->
+                val offer = state.offers.firstOrNull { it.productId == productId }
+                val price = offer?.priceLabel?.ifBlank { fallbackPrice } ?: fallbackPrice
+                val isSelected = selected == productId
+                val featured = productId == Products.ANNUAL
+                val perMonth = if (featured) perMonthLabel(price) else null
+                val periodLabel = buildString {
+                    append("$price ")
+                    append(offer?.periodLabel?.ifBlank { period } ?: period)
+                    if (perMonth != null) append(" · $perMonth/mo")
+                }
+                val interaction = remember { MutableInteractionSource() }
+                Surface(
+                    modifier = Modifier.fillMaxWidth().pressScale(interaction)
+                        .shadow(if (isSelected) 10.dp else 3.dp, RoundedCornerShape(32.dp),
+                            ambientColor = Nest.Rose.copy(alpha = 0.22f),
+                            spotColor = Nest.Rose.copy(alpha = 0.22f))
+                        .clickable(interactionSource = interaction, indication = null) {
+                            selected = productId
+                        }
+                        .semantics {
+                            contentDescription =
+                                "Select ${planName(productId)} plan, $periodLabel"
+                        },
+                    shape = RoundedCornerShape(32.dp),
+                    color = when {
+                        isSelected && isDarkSurface() -> Color(0xFF5E3428)
+                        isSelected -> Nest.Blush
+                        else -> MaterialTheme.colorScheme.surface
+                    }
+                ) {
+                    Row(
+                        Modifier.padding(20.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            Modifier.size(26.dp).clip(CircleShape)
+                                .background(
+                                    if (isSelected) Nest.Plum
+                                    else MaterialTheme.colorScheme.surfaceVariant
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (isSelected) {
+                                Icon(
+                                    Icons.Filled.Check, contentDescription = null,
+                                    tint = Nest.Cream, modifier = Modifier.size(15.dp)
+                                )
+                            }
+                        }
+                        Spacer(Modifier.width(14.dp))
+                        Column(Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    planName(productId),
+                                    style = MaterialTheme.typography.headlineSmall
+                                )
+                                if (featured) {
+                                    Spacer(Modifier.width(10.dp))
+                                    Box(
+                                        Modifier.clip(RoundedCornerShape(50))
+                                            .background(Nest.Plum)
+                                            .padding(horizontal = 11.dp, vertical = 5.dp)
+                                    ) {
+                                        Text(
+                                            "7 DAYS FREE",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = Nest.HoneyGlow
+                                        )
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.height(4.dp))
+                            Text(periodLabel, style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                when (productId) {
+                                    Products.ANNUAL -> "Best value"
+                                    Products.MONTHLY -> "Flexible, cancel anytime"
+                                    else -> "Pay once"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+            if (selected == Products.ANNUAL) {
+                item {
+                    NestPanel {
+                        Eyebrow("How the trial works")
+                        Spacer(Modifier.height(12.dp))
+                        TrialStep("Today", "Full Pro, no charge")
+                        TrialStep("Day 5", "Reminder before billing")
+                        TrialStep("Day 7", "Annual plan starts unless cancelled")
+                    }
+                }
+            }
+            item {
+                Button(
+                    onClick = { actions.onPurchase(selected) },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 58.dp),
+                    shape = RoundedCornerShape(50),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Nest.Plum, contentColor = Nest.Cream
+                    )
+                ) {
                     Text(
-                        "Everything stays on your phone, free or Pro.",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = Nest.MoonlightSoft,
-                        modifier = Modifier.padding(end = 72.dp)
+                        if (selected == Products.ANNUAL) "Start 7-day free trial"
+                        else "Continue with ${planName(selected)}",
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly
+                ) {
+                    TextButton(onClick = actions.onRestore) {
+                        Text("Restore purchases")
+                    }
+                    TextButton(onClick = onClose) { Text("Not now") }
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "Subscriptions renew automatically unless cancelled in Google Play " +
+                        "at least 24 hours before the period ends. The 7-day trial " +
+                        "converts to the annual plan unless cancelled during the trial. " +
+                        "Prices come from Google Play for your country (US list prices " +
+                        "are shown until Play prices load); taxes may apply. " +
+                        "Lifetime is a one-time purchase.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                state.billingMessage?.let {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        it, color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodyMedium
                     )
                 }
             }
@@ -1384,126 +1526,34 @@ fun PaywallScreen(state: UiState, actions: Actions) {
                 )
             }
         }
-        if (state.isPro) {
-            item {
-                NestPanel(color = softColorFor(EntryType.TUMMY)) {
-                    Eyebrow("You're Pro", color = Nest.SageDeep)
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        "Manage or cancel in Google Play subscriptions.",
-                        style = MaterialTheme.typography.bodyLarge
-                    )
-                }
-            }
-        } else {
-            items(fallback) { (productId, fallbackPrice, period) ->
-                val offer = state.offers.firstOrNull { it.productId == productId }
-                val price = offer?.priceLabel?.ifBlank { fallbackPrice } ?: fallbackPrice
-                val periodLabel = if (offer != null && offer.hasTrial) {
-                    "7-day free trial, then $price ${offer.periodLabel}"
-                } else if (offer != null) {
-                    "$price ${offer.periodLabel}"
-                } else {
-                    "$price $period"
-                }
-                val featured = productId == Products.ANNUAL
-                val interaction = remember { MutableInteractionSource() }
-                Surface(
-                    modifier = Modifier.fillMaxWidth().pressScale(interaction)
-                        .shadow(if (featured) 10.dp else 4.dp, RoundedCornerShape(32.dp),
-                            ambientColor = Nest.Rose.copy(alpha = 0.22f),
-                            spotColor = Nest.Rose.copy(alpha = 0.22f))
-                        .clickable(interactionSource = interaction, indication = null) {
-                            actions.onPurchase(productId)
-                        }
-                        .semantics { contentDescription = "Buy Pro, $periodLabel" },
-                    shape = RoundedCornerShape(32.dp),
-                    color = if (featured) {
-                        if (isDarkSurface()) Color(0xFF5E3428) else Nest.Blush
-                    } else MaterialTheme.colorScheme.surface
-                ) {
-                    Row(
-                        Modifier.padding(22.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    when (productId) {
-                                        Products.ANNUAL -> "Annual"
-                                        Products.MONTHLY -> "Monthly"
-                                        else -> "Lifetime"
-                                    },
-                                    style = MaterialTheme.typography.headlineSmall
-                                )
-                                if (featured) {
-                                    Spacer(Modifier.width(10.dp))
-                                    Box(
-                                        Modifier.clip(RoundedCornerShape(50))
-                                            .background(Nest.Plum)
-                                            .padding(horizontal = 11.dp, vertical = 5.dp)
-                                    ) {
-                                        Text(
-                                            "7 DAYS FREE",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = Nest.HoneyGlow
-                                        )
-                                    }
-                                }
-                            }
-                            Spacer(Modifier.height(4.dp))
-                            Text(periodLabel, style = MaterialTheme.typography.bodyLarge)
-                            Text(
-                                when (productId) {
-                                    Products.ANNUAL -> "Best value"
-                                    Products.MONTHLY -> "Flexible, cancel anytime"
-                                    else -> "Pay once"
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Button(
-                            onClick = { actions.onPurchase(productId) },
-                            shape = RoundedCornerShape(50),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = if (featured) Nest.Plum
-                                else if (isDarkSurface()) Nest.HoneyGlow else Nest.Plum,
-                                contentColor = if (!featured && isDarkSurface()) {
-                                    Color(0xFF3A2A10)
-                                } else Nest.Cream
-                            )
-                        ) { Text("Choose") }
-                    }
-                }
-            }
-            item {
-                OutlinedButton(
-                    onClick = actions.onRestore,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
-                    shape = RoundedCornerShape(50)
-                ) { Text("Restore purchases") }
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    "Subscriptions renew automatically unless cancelled in Google Play " +
-                        "at least 24 hours before the period ends. The 7-day trial " +
-                        "converts to the annual plan unless cancelled during the trial. " +
-                        "Prices come from Google Play for your country (US list prices " +
-                        "are shown until Play prices load); taxes may apply. " +
-                        "Lifetime is a one-time purchase.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                state.billingMessage?.let {
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        it, color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                }
-            }
-        }
         item { Spacer(Modifier.height(12.dp)) }
+    }
+}
+
+private fun planName(productId: String): String = when (productId) {
+    Products.ANNUAL -> "Annual"
+    Products.MONTHLY -> "Monthly"
+    else -> "Lifetime"
+}
+
+/** "$39.99" -> "$3.33"; null when the price label has no parseable number. */
+private fun perMonthLabel(price: String): String? {
+    val match = Regex("""[0-9]+(?:[.,][0-9]+)?""").find(price) ?: return null
+    val value = match.value.replace(',', '.').toDoubleOrNull() ?: return null
+    val prefix = price.substring(0, match.range.first).trim()
+    return prefix + String.format(java.util.Locale.US, "%.2f", value / 12.0)
+}
+
+@Composable
+private fun TrialStep(day: String, text: String) {
+    Row(Modifier.padding(vertical = 5.dp), verticalAlignment = Alignment.Top) {
+        Text(
+            day,
+            style = MaterialTheme.typography.titleSmall,
+            color = Nest.RoseDeep,
+            modifier = Modifier.width(64.dp)
+        )
+        Text(text, style = MaterialTheme.typography.bodyLarge)
     }
 }
 
@@ -1654,7 +1704,13 @@ fun MoreScreen(state: UiState, actions: Actions) {
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(12.dp))
+                OutlinedButton(
+                    onClick = actions.onOpenPrivacy,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                    shape = RoundedCornerShape(50)
+                ) { Text("Why your data stays here") }
+                Spacer(Modifier.height(10.dp))
                 Button(
                     onClick = actions.onExportJson,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
@@ -1824,6 +1880,11 @@ fun OnboardingScreen(state: UiState, actions: Actions) {
                     Modifier.padding(horizontal = 28.dp, vertical = 24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        TextButton(onClick = actions.onSeedDemo) {
+                            Text("Skip", color = Nest.HoneyGlow)
+                        }
+                    }
                     NestMoon(
                         modifier = Modifier.size(width = 196.dp, height = 136.dp),
                         sky = Nest.Plum,
@@ -1919,15 +1980,6 @@ fun OnboardingScreen(state: UiState, actions: Actions) {
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    "Free forever: one child, all core logging, timeline, export. " +
-                        "Pro adds charts, growth, milestones and unlimited " +
-                        "children when you want them.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center
-                )
-                Spacer(Modifier.height(8.dp))
-                Text(
                     "Nesthaven is a logbook, not a medical device, and does not " +
                         "provide medical advice or diagnosis.",
                     style = MaterialTheme.typography.bodySmall,
@@ -1947,5 +1999,184 @@ fun OnboardingScreen(state: UiState, actions: Actions) {
                 showDatePicker = false
             }
         )
+    }
+}
+
+/**
+ * Designed trust screen: the privacy story as one calm panel, not a
+ * settings list. Export actions are the real ones.
+ */
+@Composable
+fun PrivacyTrustScreen(state: UiState, actions: Actions) {
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        item {
+            Box(
+                Modifier.fillMaxWidth()
+                    .shadow(10.dp, RoundedCornerShape(36.dp),
+                        ambientColor = Nest.Plum.copy(alpha = 0.35f),
+                        spotColor = Nest.Plum.copy(alpha = 0.35f))
+                    .clip(RoundedCornerShape(36.dp))
+                    .background(Brush.linearGradient(listOf(Nest.Plum, Color(0xFF33202F))))
+            ) {
+                NestMoon(
+                    modifier = Modifier.align(Alignment.TopEnd)
+                        .size(width = 138.dp, height = 96.dp)
+                        .padding(top = 12.dp, end = 14.dp),
+                    sky = Nest.Plum, moon = Nest.HoneyGlow,
+                    nest = Nest.RoseGlow, egg = Nest.Moonlight, star = Nest.HoneyGlow
+                )
+                Column(Modifier.padding(26.dp)) {
+                    Eyebrow("Private by design", color = Nest.HoneyGlow)
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "Nothing leaves\nthis phone.",
+                        style = MaterialTheme.typography.displayMedium,
+                        color = Nest.Moonlight
+                    )
+                }
+            }
+        }
+        item {
+            NestPanel {
+                listOf(
+                    "No account" to "Open it and log. Nothing to sign up for.",
+                    "No INTERNET permission" to
+                        "Android itself blocks uploads — there is no server.",
+                    "No ads, no analytics" to "Nobody is watching the logbook.",
+                    "Watch talks to your phone" to "Never to a cloud."
+                ).forEach { (title, body) ->
+                    Row(Modifier.padding(vertical = 7.dp), verticalAlignment = Alignment.Top) {
+                        Box(
+                            Modifier.size(26.dp).clip(CircleShape)
+                                .background(Nest.Sage.copy(alpha = 0.18f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                Icons.Filled.Check, contentDescription = null,
+                                tint = Nest.SageDeep, modifier = Modifier.size(15.dp)
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column {
+                            Text(title, style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                body, style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        item {
+            NestPanel {
+                Eyebrow("Your data, your file")
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Export is always free — free plan included.",
+                    style = MaterialTheme.typography.bodyLarge
+                )
+                Spacer(Modifier.height(16.dp))
+                Button(
+                    onClick = actions.onExportJson,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
+                    shape = RoundedCornerShape(50),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (isDarkSurface()) Nest.HoneyGlow else Nest.Plum,
+                        contentColor = if (isDarkSurface()) Color(0xFF3A2A10) else Nest.Cream
+                    )
+                ) { Text("Export backup (JSON)") }
+                Spacer(Modifier.height(10.dp))
+                OutlinedButton(
+                    onClick = actions.onExportCsv,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                    shape = RoundedCornerShape(50)
+                ) { Text("Export entries (CSV)") }
+            }
+        }
+    }
+}
+
+/**
+ * Phone-UI rendering of the home-screen widget (mirrors the Glance
+ * widget's content and colours) for the Play screenshot story.
+ */
+@Composable
+fun WidgetShowcaseScreen(state: UiState) {
+    val child = state.selectedChild
+    val now = Demo.nowMs()
+    val lastFeed = state.entries
+        .filter { it.type == EntryType.BREAST || it.type == EntryType.BOTTLE }
+        .maxByOrNull { it.startMs }
+    val lastDiaper = state.entries
+        .filter { it.type == EntryType.DIAPER }
+        .maxByOrNull { it.startMs }
+    Column(
+        Modifier.fillMaxSize()
+            .background(Brush.verticalGradient(listOf(Nest.PlumSoft, Nest.Plum)))
+            .padding(horizontal = 24.dp, vertical = 28.dp)
+    ) {
+        Text(
+            "Log from your home screen",
+            style = MaterialTheme.typography.displaySmall,
+            color = Nest.Moonlight
+        )
+        Spacer(Modifier.height(24.dp))
+        Surface(
+            shape = RoundedCornerShape(32.dp),
+            color = Nest.Paper,
+            shadowElevation = 12.dp,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(Modifier.padding(22.dp)) {
+                Text(
+                    "☾  ${child?.name ?: "Nesthaven"}",
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = Nest.Cocoa
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "Last feed " + (lastFeed?.let { Logic.formatAgo(it.startMs, now) }
+                        ?: "no feeds yet"),
+                    style = MaterialTheme.typography.bodyLarge, color = Nest.Cocoa
+                )
+                Text(
+                    "Last diaper " + (lastDiaper?.let { Logic.formatAgo(it.startMs, now) }
+                        ?: "no diapers yet"),
+                    style = MaterialTheme.typography.bodyMedium, color = Nest.CocoaSoft
+                )
+                Spacer(Modifier.height(16.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    WidgetPill("Bottle 120ml", Nest.HoneySoft, Color(0xFF7A5510), Modifier.weight(1f))
+                    WidgetPill("Wet diaper", Nest.SageSoft, Nest.SageDeep, Modifier.weight(1f))
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    WidgetPill("Dirty diaper", Nest.SageSoft, Nest.SageDeep, Modifier.weight(1f))
+                    WidgetPill("Sleep on/off", Color(0xFFEBDCE4), Nest.Plum, Modifier.weight(1f))
+                }
+            }
+        }
+        Spacer(Modifier.height(20.dp))
+        Text(
+            "One tap. Phone back down.",
+            style = MaterialTheme.typography.titleMedium,
+            color = Nest.MoonlightSoft
+        )
+    }
+}
+
+@Composable
+private fun WidgetPill(label: String, bg: Color, fg: Color, modifier: Modifier = Modifier) {
+    Box(
+        modifier.clip(RoundedCornerShape(50)).background(bg)
+            .padding(horizontal = 14.dp, vertical = 13.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(label, style = MaterialTheme.typography.labelLarge, color = fg)
     }
 }
