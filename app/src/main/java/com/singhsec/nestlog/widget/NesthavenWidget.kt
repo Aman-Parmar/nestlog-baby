@@ -163,8 +163,8 @@ private fun WidgetContent(
 private fun QuickButton(
     label: String,
     payload: String,
-    bg: ColorProvider,
-    fg: ColorProvider
+    bg: androidx.glance.unit.ColorProvider,
+    fg: androidx.glance.unit.ColorProvider
 ) {
     Text(
         label,
