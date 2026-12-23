@@ -68,6 +68,7 @@ import com.singhsec.nestlog.ui.LogDialog
 import com.singhsec.nestlog.ui.MoreScreen
 import com.singhsec.nestlog.ui.NesthavenTheme
 import com.singhsec.nestlog.ui.OnboardingScreen
+import com.singhsec.nestlog.ui.PumpStopDialog
 import com.singhsec.nestlog.ui.PaywallScreen
 import com.singhsec.nestlog.ui.TimelineScreen
 import com.singhsec.nestlog.ui.TodayScreen
@@ -116,6 +117,7 @@ private fun NesthavenRoot(vm: AppViewModel, activity: FragmentActivity) {
     var showAddChild by remember { mutableStateOf(false) }
     var showGrowthDialog by remember { mutableStateOf(false) }
     var deleteChildCandidate by remember { mutableStateOf<ChildData?>(null) }
+    var pumpStopEntry by remember { mutableStateOf<EntryData?>(null) }
     var unlocked by remember { mutableStateOf(false) }
 
     LaunchedEffect(state.toast) {
@@ -220,7 +222,7 @@ private fun NesthavenRoot(vm: AppViewModel, activity: FragmentActivity) {
                 vm.toast("Diaper logged.")
             }
         },
-        onStopTimer = { vm.stopTimer(it) },
+        onStopTimer = { if (it.type == EntryType.PUMP) pumpStopEntry = it else vm.stopTimer(it) },
         onSwitchSide = { vm.switchBreastSide(it) },
         onEditEntry = { editEntry = it },
         onOpenPaywall = { showPaywall = true },
@@ -354,6 +356,13 @@ private fun NesthavenRoot(vm: AppViewModel, activity: FragmentActivity) {
             state = state,
             onDismiss = { showGrowthDialog = false },
             onSave = { vm.addGrowth(it) }
+        )
+    }
+    pumpStopEntry?.let { entry ->
+        PumpStopDialog(
+            state = state,
+            onDismiss = { pumpStopEntry = null },
+            onStop = { amount -> vm.stopTimer(entry, amount) }
         )
     }
     deleteChildCandidate?.let { child ->

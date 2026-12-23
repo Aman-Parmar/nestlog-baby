@@ -495,3 +495,34 @@ fun ConfirmDialog(
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
     )
 }
+
+@Composable
+fun PumpStopDialog(
+    state: UiState,
+    onDismiss: () -> Unit,
+    onStop: (Double) -> Unit
+) {
+    var amountMl by remember { mutableDoubleStateOf(state.settings.lastBottleMl) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Finish pumping") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    Logic.amountLabel(amountMl, state.settings.imperial),
+                    style = MaterialTheme.typography.titleLarge
+                )
+                Slider(
+                    value = amountMl.toFloat(),
+                    onValueChange = { amountMl = (it / 10).roundToInt() * 10.0 },
+                    valueRange = 0f..300f,
+                    steps = 29
+                )
+            }
+        },
+        confirmButton = {
+            Button(onClick = { onStop(amountMl); onDismiss() }) { Text("Save") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
+}
