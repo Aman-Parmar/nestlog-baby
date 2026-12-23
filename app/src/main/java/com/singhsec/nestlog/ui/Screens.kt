@@ -49,12 +49,15 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
@@ -203,10 +206,19 @@ fun TodayScreen(
     val wake = if (state.isPro) Logic.wakeEstimate(state.entries, nowMs) else null
     val dark = isDarkSurface()
 
+    // The dock floats over the scroll content, so the list's bottom
+    // padding is derived from the dock's measured height (font-scale
+    // proof): the last card always scrolls fully clear of the dock.
+    var dockHeightPx by remember { mutableIntStateOf(0) }
+    val dockHeight = with(LocalDensity.current) { dockHeightPx.toDp() }
+    val bottomClearance = if (dockHeightPx == 0) 148.dp else dockHeight + 28.dp
+
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
             Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 132.dp),
+            contentPadding = PaddingValues(
+                start = 20.dp, end = 20.dp, top = 6.dp, bottom = bottomClearance
+            ),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             // ---- Hero -------------------------------------------------
@@ -450,10 +462,28 @@ fun TodayScreen(
             }
         }
 
+        // Fade scrim: content tucks under the dock instead of being
+        // sliced by it, so a peeking card reads as "scroll for more".
+        Box(
+            Modifier.align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .height(bottomClearance + 24.dp)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            Color.Transparent,
+                            MaterialTheme.colorScheme.background.copy(alpha = 0.92f),
+                            MaterialTheme.colorScheme.background
+                        )
+                    )
+                )
+        )
+
         // ---- One-thumb dock -------------------------------------------
         LogDock(
             modifier = Modifier.align(Alignment.BottomCenter)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+                .onSizeChanged { dockHeightPx = it.height },
             onLog = actions.onLogType
         )
     }
@@ -679,7 +709,7 @@ fun TimelineScreen(
 
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 6.dp),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
@@ -832,7 +862,7 @@ fun ChartsScreen(state: UiState, actions: Actions, nowMs: Long = rememberNow()) 
     if (!state.isPro) {
         LazyColumn(
             Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 6.dp),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item {
@@ -898,7 +928,7 @@ fun ChartsScreen(state: UiState, actions: Actions, nowMs: Long = rememberNow()) 
     }
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 6.dp),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
@@ -1036,7 +1066,7 @@ fun GrowthScreen(state: UiState, actions: Actions) {
     }
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 6.dp),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
@@ -1313,7 +1343,7 @@ fun PaywallScreen(state: UiState, actions: Actions) {
     )
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 6.dp),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
@@ -1536,7 +1566,7 @@ fun MoreScreen(state: UiState, actions: Actions) {
     val settings = state.settings
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 6.dp),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
