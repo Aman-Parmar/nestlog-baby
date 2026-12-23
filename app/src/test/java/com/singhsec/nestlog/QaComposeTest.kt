@@ -78,7 +78,7 @@ class QaComposeTest {
     private fun setField(index: Int, value: String) {
         rule.onAllNodes(hasSetTextAction())[index].performSemanticsAction(
             androidx.compose.ui.semantics.SemanticsActions.SetText
-        ) { it(value) }
+        ) { it(androidx.compose.ui.text.AnnotatedString(value)) }
     }
 
     @Composable
