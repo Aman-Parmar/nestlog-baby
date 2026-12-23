@@ -30,6 +30,8 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.time.LocalDate
 
 data class UiState(
@@ -53,6 +55,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val settingsStore = SettingsStore(app)
     val billing = BillingManager(app)
 
+    private val timerMutex = Mutex()
     private val _state = MutableStateFlow(UiState())
     val state: StateFlow<UiState> = _state
 
@@ -202,9 +205,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // Double-taps / re-entry must not create duplicate running timers.
         // Check the DB, not just UI state: state lags the insert by a frame.
         viewModelScope.launch {
+          timerMutex.withLock {
             if (dao.runningEntries(child.id).any { it.type == type.name }) {
                 toast("${type.label} is already running.")
-                return@launch
+                return@withLock
             }
             dao.insertEntry(
                 EntryEntity.from(
@@ -215,6 +219,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 )
             )
             afterChange(feedLogged = type.isFeed)
+          }
         }
     }
 

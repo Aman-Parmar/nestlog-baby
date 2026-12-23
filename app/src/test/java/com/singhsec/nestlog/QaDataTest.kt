@@ -302,7 +302,7 @@ class QaDataTest {
         vm.addChild("  Maya  ", LocalDate.now().minusDays(30).toEpochDay())
         await("child created") { vm.state.value.children.size == 1 }
         assertEquals("Maya", vm.state.value.children[0].name)
-        assertTrue(vm.state.value.settings.onboarded)
+        await("onboarded") { vm.state.value.settings.onboarded }
         val childId = vm.state.value.children[0].id
 
         vm.log(EntryData(childId = childId, type = EntryType.BOTTLE,
