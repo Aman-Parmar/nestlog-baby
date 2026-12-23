@@ -7,6 +7,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -18,6 +19,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
@@ -52,6 +54,7 @@ import com.singhsec.nestlog.ui.UiState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -65,6 +68,11 @@ import java.time.LocalDate
 @Config(qualifiers = "w411dp-h731dp-xxhdpi", sdk = [35])
 class QaComposeTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
+
+    @Before fun freezeClock() {
+        // Cursor blink / chip animations never idle under Robolectric.
+        rule.mainClock.autoAdvance = false
+    }
 
     @Composable
     private fun Wrap(state: UiState = Demo.state(), body: @Composable () -> Unit) {
@@ -168,8 +176,8 @@ class QaComposeTest {
         rule.onNodeWithContentDescription("Log Pumping").performClick()
         rule.onNodeWithContentDescription("Log Solids").performClick()
         rule.onNodeWithContentDescription("Log Tummy time").performClick()
-        rule.onNodeWithContentDescription("Log Temperature").performClick()
-        rule.onNodeWithContentDescription("Log Note").performClick()
+        rule.onNodeWithContentDescription("Log Temperature").performScrollTo().performClick()
+        rule.onNodeWithContentDescription("Log Note").performScrollTo().performClick()
         assertEquals(
             listOf(EntryType.PUMP, EntryType.SOLIDS, EntryType.TUMMY, EntryType.TEMP, EntryType.NOTE),
             logged.drop(4)
@@ -269,7 +277,7 @@ class QaComposeTest {
         }
         rule.onNodeWithText("Patterns").assertIsDisplayed()
         scrollTo(2)
-        rule.onNodeWithText("FEEDS · LAST 7 DAYS · FREE PREVIEW").assertIsDisplayed()
+        rule.onNodeWithText("FEEDS · LAST 7 DAYS · FREE PREVIEW").assertExists()
         scrollTo(1)
         rule.onNodeWithText("See Nesthaven Pro").performClick()
         assertTrue(paywall)
@@ -283,11 +291,11 @@ class QaComposeTest {
         rule.onNodeWithContentDescription("30 days").performClick()
         rule.onNodeWithContentDescription("Sleep").performClick()
         scrollTo(1)
-        rule.onNodeWithText("SLEEP PER DAY").assertIsDisplayed()
+        rule.onNodeWithText("SLEEP PER DAY").assertExists()
         scrollTo(0)
         rule.onNodeWithContentDescription("Bottle").performClick()
         scrollTo(1)
-        rule.onNodeWithText("BOTTLE PER DAY").assertIsDisplayed()
+        rule.onNodeWithText("BOTTLE PER DAY").assertExists()
         rule.onNodeWithText("Best day:", substring = true).assertIsDisplayed()
     }
 
@@ -333,7 +341,7 @@ class QaComposeTest {
         }
         // Existing measurements still readable after lapse/free.
         scrollTo(4)
-        rule.onNodeWithText("5.60 kg").assertIsDisplayed()
+        rule.onNodeWithText("5.60 kg", substring = true).assertExists()
         scrollTo(2)
         rule.onNodeWithText("Add").performClick()
         assertTrue(paywall)

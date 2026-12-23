@@ -21,7 +21,9 @@ import com.singhsec.nestlog.ui.AppViewModel
 import com.singhsec.nestlog.wear.PhoneWearListenerService
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -45,7 +47,7 @@ class QaDataTest {
     private val settings get() = SettingsStore(app)
 
     @Before fun reset() = runBlocking {
-        db.clearAllTables()
+        withContext(Dispatchers.IO) { db.clearAllTables() }
         settings.update { AppSettings() }
         Unit
     }

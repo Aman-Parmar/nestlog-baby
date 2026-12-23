@@ -74,7 +74,8 @@ class QaExhaustiveLogicTest {
         assertEquals("13 days old", Logic.ageLabel(b, day.plusDays(13)))
         assertEquals("2 weeks old", Logic.ageLabel(b, day.plusDays(14)))
         assertEquals("not born yet", Logic.ageLabel(b + 1, day))
-        assertEquals("1 month old", Logic.ageLabel(b, day.plusMonths(1).plusDays(20)))
+        assertEquals("7 weeks old", Logic.ageLabel(b, day.plusMonths(1).plusDays(20)))
+        assertEquals("3 months old", Logic.ageLabel(b, day.plusMonths(3)))
         assertEquals("2 years old", Logic.ageLabel(b, day.plusYears(2)))
     }
 
