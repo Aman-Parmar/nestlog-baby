@@ -346,9 +346,9 @@ fun DayRibbon(
             // Track
             drawRoundRect(
                 color = track,
-                topLeft = Offset(0f, midY - 9f),
-                size = Size(size.width, 18f),
-                cornerRadius = CornerRadius(9f, 9f)
+                topLeft = Offset(0f, midY - 11f),
+                size = Size(size.width, 22f),
+                cornerRadius = CornerRadius(11f, 11f)
             )
             // Sleep spans
             entries.filter { it.type == EntryType.SLEEP }.forEach { e ->
@@ -357,9 +357,9 @@ fun DayRibbon(
                 if (x2 > x1) {
                     drawRoundRect(
                         color = sleepColor.copy(alpha = 0.75f),
-                        topLeft = Offset(x1, midY - 9f),
-                        size = Size(max(x2 - x1, 10f), 18f),
-                        cornerRadius = CornerRadius(9f, 9f)
+                        topLeft = Offset(x1, midY - 11f),
+                        size = Size(max(x2 - x1, 12f), 22f),
+                        cornerRadius = CornerRadius(11f, 11f)
                     )
                 }
             }
@@ -368,12 +368,12 @@ fun DayRibbon(
                 if (e.type == EntryType.SLEEP) return@forEachIndexed
                 drawCircle(
                     color = beadColors[i].second,
-                    radius = 10f,
+                    radius = 12f,
                     center = Offset(x(e.startMs), midY)
                 )
                 drawCircle(
                     color = Color.White.copy(alpha = 0.85f),
-                    radius = 3.5f,
+                    radius = 4.2f,
                     center = Offset(x(e.startMs), midY)
                 )
             }

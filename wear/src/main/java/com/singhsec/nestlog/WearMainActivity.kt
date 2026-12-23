@@ -6,6 +6,7 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Row
@@ -107,7 +108,7 @@ fun WearApp(initialState: WearCache.State? = null, initialCenterItemIndex: Int =
         ) {
             val listState = rememberScalingLazyListState(initialCenterItemIndex = initialCenterItemIndex)
             ScalingLazyColumn(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().background(Color(0xFF241722)),
                 state = listState
             ) {
                 item {

@@ -1329,7 +1329,7 @@ fun PaywallScreen(state: UiState, actions: Actions) {
             ) {
                 NestMoon(
                     modifier = Modifier.align(Alignment.TopEnd)
-                        .size(width = 168.dp, height = 116.dp)
+                        .size(width = 138.dp, height = 96.dp)
                         .padding(top = 12.dp, end = 14.dp),
                     sky = Nest.Plum,
                     moon = Nest.HoneyGlow,
@@ -1839,18 +1839,18 @@ fun OnboardingScreen(state: UiState, actions: Actions) {
                     )
             ) {
                 Column(
-                    Modifier.padding(horizontal = 28.dp, vertical = 30.dp),
+                    Modifier.padding(horizontal = 28.dp, vertical = 24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     NestMoon(
-                        modifier = Modifier.size(width = 230.dp, height = 160.dp),
+                        modifier = Modifier.size(width = 196.dp, height = 136.dp),
                         sky = Nest.Plum,
                         moon = Nest.HoneyGlow,
                         nest = Nest.RoseGlow,
                         egg = Nest.Moonlight,
                         star = Nest.HoneyGlow
                     )
-                    Spacer(Modifier.height(18.dp))
+                    Spacer(Modifier.height(12.dp))
                     Eyebrow("Welcome to Nesthaven", color = Nest.HoneyGlow)
                     Spacer(Modifier.height(8.dp))
                     Text(
