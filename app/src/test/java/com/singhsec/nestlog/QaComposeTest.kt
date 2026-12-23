@@ -53,7 +53,6 @@ import com.singhsec.nestlog.ui.UiState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -68,10 +67,9 @@ import java.time.LocalDate
 class QaComposeTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
-    @Before fun freezeClock() {
-        // Cursor blink / chip animations never idle under Robolectric.
-        rule.mainClock.autoAdvance = false
-    }
+    // Dialog text fields/chips: cursor-blink animation never idles under
+    // Robolectric, so dialog tests freeze the clock (scroll tests need it live).
+    private fun freezeClock() { rule.mainClock.autoAdvance = false }
 
     @Composable
     private fun Wrap(state: UiState = Demo.state(), body: @Composable () -> Unit) {
@@ -514,6 +512,7 @@ class QaComposeTest {
             entries = entries,
             settings = base.settings.copy(imperial = imperial, lastBottleMl = 120.0)
         )
+        freezeClock()
         rule.setContent {
             Wrap(state) {
                 LogDialog(type, state, onDismiss = {},
@@ -596,6 +595,7 @@ class QaComposeTest {
 
     // ---- Edit dialog ----
     @Test fun editEntrySaveAndClearFields() {
+        freezeClock()
         var saved: EntryData? = null
         val state = Demo.state(pro = true)
         val entry = EntryData(
@@ -619,6 +619,7 @@ class QaComposeTest {
     }
 
     @Test fun editEntryInvalidAmountAndDeleteConfirm() {
+        freezeClock()
         var deleted: EntryData? = null
         val state = Demo.state(pro = true)
         val entry = EntryData(
@@ -640,6 +641,7 @@ class QaComposeTest {
     }
 
     @Test fun editEntryTimeShiftValidation() {
+        freezeClock()
         val state = Demo.state(pro = true)
         // Entry ending 2 minutes ago: shifting start +5m repeatedly past end invalidates.
         val entry = EntryData(
@@ -660,6 +662,7 @@ class QaComposeTest {
 
     // ---- Child / growth / pump-stop / confirm dialogs ----
     @Test fun childDialogSave() {
+        freezeClock()
         var saved: Pair<String, Long>? = null
         rule.setContent {
             Wrap { ChildDialog(null, onDismiss = {}, onSave = { n, d -> saved = n to d }) }
@@ -670,6 +673,7 @@ class QaComposeTest {
     }
 
     @Test fun growthDialogValidationAndImperialSave() {
+        freezeClock()
         var saved: GrowthData? = null
         val base = Demo.state(pro = true)
         val state = base.copy(settings = base.settings.copy(imperial = true))
@@ -687,6 +691,7 @@ class QaComposeTest {
     }
 
     @Test fun growthDialogInvalidRange() {
+        freezeClock()
         val state = Demo.state(pro = true)
         rule.setContent { Wrap(state) { GrowthDialog(state, onDismiss = {}, onSave = {}) } }
         rule.onAllNodes(hasSetTextAction())[0].performTextInput("500")
