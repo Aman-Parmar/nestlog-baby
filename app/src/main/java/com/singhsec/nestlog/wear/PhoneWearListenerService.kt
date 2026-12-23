@@ -23,7 +23,11 @@ import kotlinx.coroutines.launch
 
 /**
  * Phone <-> watch protocol (Wearable Data Layer, no server):
- *  - watch -> phone message "/nesthaven/log": "TYPE|subtype|amountMl|epochMs"
+ *  - watch -> phone data items "/nesthaven/log/<eventId>":
+ *    "TYPE|subtype|amountMl|epochMs|childId|eventId" (last two optional for
+ *    older payloads). childId pins the log to the child shown on the watch
+ *    when tapped, even if the phone selection changes before delivery;
+ *    eventId dedupes redelivery after process death.
  *    Timer types (BREAST/SLEEP/PUMP/TUMMY) toggle: start if none running, stop if running.
  *  - phone -> watch data item "/nesthaven/state": child name, last feed/diaper,
  *    running sleep start, Pro flag. Watch Tile/complication read its cache.
@@ -43,8 +47,12 @@ object WearStatePublisher {
                 ?: children.firstOrNull() ?: return
             val lastFeed = dao.latestFeed(child.id)
             val lastDiaper = dao.latestDiaper(child.id)
-            val runningSleep = dao.runningEntries(child.id)
-                .firstOrNull { it.type == EntryType.SLEEP.name }
+            val running = dao.runningEntries(child.id)
+            val runningSleep = running.firstOrNull { it.type == EntryType.SLEEP.name }
+            val runningBreast = running.firstOrNull { it.type == EntryType.BREAST.name }
+            val runningPump = running.firstOrNull { it.type == EntryType.PUMP.name }
+            val runningTummy = running.firstOrNull { it.type == EntryType.TUMMY.name }
+            val lastBreast = dao.latestBreast(child.id)
             val request = PutDataMapRequest.create(WearProtocol.PATH_STATE).apply {
                 dataMap.putString("childName", child.name)
                 dataMap.putLong("childId", child.id)
@@ -52,6 +60,12 @@ object WearStatePublisher {
                 dataMap.putLong("lastDiaperMs", lastDiaper?.startMs ?: 0L)
                 dataMap.putLong("sleepingSinceMs", runningSleep?.startMs ?: 0L)
                 dataMap.putBoolean("pro", settings.proCached)
+                dataMap.putLong("breastRunningSinceMs", runningBreast?.startMs ?: 0L)
+                dataMap.putString("breastSide", runningBreast?.side ?: lastBreast?.side ?: "L")
+                dataMap.putLong("pumpRunningSinceMs", runningPump?.startMs ?: 0L)
+                dataMap.putLong("tummyRunningSinceMs", runningTummy?.startMs ?: 0L)
+                dataMap.putDouble("lastBottleMl", settings.lastBottleMl)
+                dataMap.putBoolean("imperial", settings.imperial)
                 dataMap.putLong("updatedAtMs", System.currentTimeMillis())
             }.asPutDataRequest().setUrgent()
             Wearable.getDataClient(context).putDataItem(request)
@@ -72,8 +86,12 @@ class PhoneWearListenerService : WearableListenerService() {
             }
         }
         if (payloads.isEmpty()) return
+        // Queued timer toggles must apply in tap order, not delivery order.
+        val ordered = payloads.sortedBy { (_, payload) ->
+            payload.split("|").getOrNull(3)?.toLongOrNull() ?: Long.MAX_VALUE
+        }
         CoroutineScope(Dispatchers.IO).launch {
-            for ((uri, payload) in payloads) {
+            for ((uri, payload) in ordered) {
                 runCatching { handleLog(applicationContext, payload) }
                 runCatching { Wearable.getDataClient(applicationContext).deleteDataItems(uri) }
             }
@@ -93,21 +111,41 @@ class PhoneWearListenerService : WearableListenerService() {
         suspend fun handleLog(context: Context, payload: String) {
             val parts = payload.split("|")
             if (parts.size < 4) return
-            val type = EntryType.fromName(parts[0])
-            val subtype = parts[1].ifBlank { null }
+            val type = EntryType.entries.firstOrNull { it.name == parts[0] } ?: return
+            val subtype = when (type) {
+                EntryType.DIAPER -> parts[1].takeIf { it in setOf("wet", "dirty", "mixed") }
+                EntryType.BOTTLE -> parts[1].takeIf { it in setOf("breastmilk", "formula") }
+                EntryType.BREAST -> parts[1].takeIf { it == "L" || it == "R" }
+                else -> null
+            }
             val amount = parts[2].toDoubleOrNull()
-            val ts = parts[3].toLongOrNull() ?: System.currentTimeMillis()
+                ?.takeIf { it.isFinite() && it in 0.0..2000.0 }
+            val now = System.currentTimeMillis()
+            // Clamp clock skew: never log in the future, never absurdly old.
+            val ts = (parts[3].toLongOrNull() ?: now).coerceIn(now - 30L * 24 * 3600_000, now)
+            val pinnedChildId = parts.getOrNull(4)?.toLongOrNull()
+            val eventId = parts.getOrNull(5)?.takeIf { it.isNotBlank() }?.take(64)
             val settings = SettingsStore(context).flow.first()
+            // Watch Pro extras are enforced phone-side too, not just hidden UI.
+            if (!settings.proCached &&
+                type in setOf(EntryType.PUMP, EntryType.TUMMY, EntryType.SOLIDS)
+            ) return
             val dao = NesthavenDb.get(context).dao()
+            if (eventId != null && dao.entryBySource("watch:$eventId") != null) {
+                return // redelivery after process death; already logged
+            }
             val children = dao.children()
-            val child = children.firstOrNull { it.id == settings.selectedChildId }
+            val child = children.firstOrNull { it.id == pinnedChildId }
+                ?: children.firstOrNull { it.id == settings.selectedChildId }
                 ?: children.firstOrNull() ?: return
+            val source = if (eventId != null) "watch:$eventId" else "watch"
 
             if (type.isTimer) {
                 val running = dao.runningEntries(child.id)
                     .firstOrNull { it.type == type.name }
                 if (running != null) {
-                    val stopped = running.toData().copy(endMs = ts)
+                    val stopped = running.toData()
+                        .copy(endMs = maxOf(ts, running.startMs))
                     val withSides = if (type == EntryType.BREAST) {
                         val segment = (ts - running.startMs).coerceAtLeast(0) -
                             running.leftMs - running.rightMs
@@ -124,7 +162,7 @@ class PhoneWearListenerService : WearableListenerService() {
                             EntryData(
                                 childId = child.id, type = type, startMs = ts,
                                 side = if (type == EntryType.BREAST) (subtype ?: "L") else null,
-                                source = "watch"
+                                source = source
                             )
                         )
                     )
@@ -134,7 +172,7 @@ class PhoneWearListenerService : WearableListenerService() {
                     EntryEntity.from(
                         EntryData(
                             childId = child.id, type = type, startMs = ts,
-                            amountMl = amount, subtype = subtype, source = "watch"
+                            amountMl = amount, subtype = subtype, source = source
                         )
                     )
                 )

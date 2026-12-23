@@ -95,11 +95,17 @@ object Logic {
             val inWindow = e.startMs in fromMs until toMs
             val overlap = overlapMs(e.startMs, end, fromMs, toMs)
             when (e.type) {
-                EntryType.BREAST -> if (inWindow) {
-                    t = t.copy(feeds = t.feeds + 1, breastMs = t.breastMs + overlap)
+                // Feed count belongs to the start day; timed duration splits
+                // across midnight like sleep/tummy (overnight breastfeed).
+                EntryType.BREAST -> if (inWindow || overlap > 0) {
+                    t = t.copy(
+                        feeds = t.feeds + if (inWindow) 1 else 0,
+                        breastMs = t.breastMs + overlap
+                    )
                 }
                 EntryType.BOTTLE -> if (inWindow) {
-                    t = t.copy(feeds = t.feeds + 1, bottleMl = t.bottleMl + (e.amountMl ?: 0.0))
+                    val amount = e.amountMl?.takeIf { it.isFinite() && it > 0 } ?: 0.0
+                    t = t.copy(feeds = t.feeds + 1, bottleMl = t.bottleMl + amount)
                 }
                 EntryType.SOLIDS -> if (inWindow) {
                     t = t.copy(feeds = t.feeds + 1, solids = t.solids + 1)
@@ -114,8 +120,11 @@ object Logic {
                 EntryType.SLEEP -> if (overlap > 0) {
                     t = t.copy(sleepMs = t.sleepMs + overlap, sleepCount = t.sleepCount + if (inWindow) 1 else 0)
                 }
-                EntryType.PUMP -> if (inWindow) {
-                    t = t.copy(pumpMs = t.pumpMs + overlap, pumpMl = t.pumpMl + (e.amountMl ?: 0.0))
+                EntryType.PUMP -> if (inWindow || overlap > 0) {
+                    val amount = if (inWindow) {
+                        e.amountMl?.takeIf { it.isFinite() && it > 0 } ?: 0.0
+                    } else 0.0
+                    t = t.copy(pumpMs = t.pumpMs + overlap, pumpMl = t.pumpMl + amount)
                 }
                 EntryType.TUMMY -> if (overlap > 0) {
                     t = t.copy(tummyMs = t.tummyMs + overlap)
@@ -161,6 +170,11 @@ object Logic {
         val lastWake = sleeps.maxOf { it.endMs ?: it.startMs }
         // If a sleep is currently running, the "next nap" question is moot.
         if (entries.any { it.type == EntryType.SLEEP && it.endMs == null }) return null
+        // Stale estimate: last wake was so long ago that the predicted nap is
+        // well past (missed logs / a day away from the app). Showing a past
+        // clock time as "next nap" would mislead; hide it instead.
+        if (nowMs > lastWake + typical + 60 * 60_000L) return null
+        if (lastWake > nowMs) return null
         return WakeEstimate(
             typicalAwakeMs = typical,
             sampleCount = gaps.size,

@@ -21,6 +21,7 @@ import com.singhsec.nestlog.data.SettingsStore
 import com.singhsec.nestlog.wear.WearStatePublisher
 import com.singhsec.nestlog.widget.NesthavenWidget
 import com.singhsec.nestlog.work.FeedReminderWorker
+import androidx.room.withTransaction
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -47,7 +48,8 @@ data class UiState(
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AppViewModel(app: Application) : AndroidViewModel(app) {
-    private val dao = NesthavenDb.get(app).dao()
+    private val db = NesthavenDb.get(app)
+    private val dao = db.dao()
     private val settingsStore = SettingsStore(app)
     val billing = BillingManager(app)
 
@@ -125,8 +127,26 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun updateSettings(transform: (AppSettings) -> AppSettings) {
-        val current = _state.value.settings
-        viewModelScope.launch { settingsStore.update(transform, current) }
+        viewModelScope.launch { settingsStore.update(transform) }
+    }
+
+    /** Reminder toggle/hours changes take effect immediately, not next feed. */
+    fun setReminder(enabled: Boolean, hours: Float) {
+        updateSettings { it.copy(reminderEnabled = enabled, reminderHours = hours) }
+        viewModelScope.launch {
+            val child = _state.value.selectedChild ?: return@launch
+            if (!enabled) {
+                FeedReminderWorker.cancel(getApplication(), child.id)
+            } else {
+                val lastFeed = dao.latestFeed(child.id)
+                val intervalMs = (hours * 3600_000f).toLong()
+                val delay = if (lastFeed == null) intervalMs else {
+                    (lastFeed.startMs + intervalMs - System.currentTimeMillis())
+                        .coerceAtLeast(60_000L)
+                }
+                FeedReminderWorker.schedule(getApplication(), child.id, hours, delay)
+            }
+        }
     }
 
     fun selectChild(id: Long) = updateSettings { it.copy(selectedChildId = id) }
@@ -156,17 +176,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun deleteChild(child: ChildData) {
         viewModelScope.launch {
-            dao.deleteEntriesForChild(child.id)
-            dao.deleteGrowthForChild(child.id)
-            dao.deleteMilestonesForChild(child.id)
-            dao.deleteChild(child.id)
+            db.withTransaction {
+                dao.deleteEntriesForChild(child.id)
+                dao.deleteGrowthForChild(child.id)
+                dao.deleteMilestonesForChild(child.id)
+                dao.deleteChild(child.id)
+            }
+            FeedReminderWorker.cancel(getApplication(), child.id)
             afterChange()
         }
     }
 
     fun log(entry: EntryData) {
         viewModelScope.launch {
-            dao.insertEntry(EntryEntity.from(entry))
+            // Force a fresh row: a stale id must never REPLACE an existing entry.
+            dao.insertEntry(EntryEntity.from(entry.copy(id = 0)))
             if (entry.type == EntryType.BOTTLE && entry.amountMl != null) {
                 updateSettings { it.copy(lastBottleMl = entry.amountMl) }
             }
@@ -176,6 +200,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun startTimer(type: EntryType, side: String? = null) {
         val child = _state.value.selectedChild ?: return
+        // Double-taps / re-entry must not create duplicate running timers.
+        if (_state.value.entries.any { it.type == type && it.isRunning }) {
+            toast("${type.label} is already running.")
+            return
+        }
         log(
             EntryData(
                 childId = child.id, type = type, startMs = System.currentTimeMillis(),
@@ -185,7 +214,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun stopTimer(entry: EntryData, amountMl: Double? = null) {
-        val now = System.currentTimeMillis()
+        if (entry.endMs != null) return // stale UI: already stopped
+        val now = maxOf(System.currentTimeMillis(), entry.startMs)
         val stopped = accumulateBreastSegment(entry, now).copy(
             endMs = now,
             amountMl = amountMl ?: entry.amountMl
@@ -197,7 +227,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun switchBreastSide(entry: EntryData) {
-        val now = System.currentTimeMillis()
+        if (entry.type != EntryType.BREAST || entry.endMs != null) return
+        val now = maxOf(System.currentTimeMillis(), entry.startMs)
         val accumulated = accumulateBreastSegment(entry, now)
         val flipped = accumulated.copy(side = if (entry.side == "R") "L" else "R")
         viewModelScope.launch {
@@ -232,7 +263,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun addGrowth(growth: GrowthData) {
         viewModelScope.launch {
-            dao.insertGrowth(GrowthEntity.from(growth))
+            dao.insertGrowth(GrowthEntity.from(growth.copy(id = 0)))
             afterChange()
         }
     }
@@ -267,8 +298,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Import creates fresh child profiles; existing data is untouched. Returns summary. */
     fun importBundle(bundle: ExportFormat.Bundle, onDone: (String) -> Unit) {
         viewModelScope.launch {
+          db.withTransaction {
             val idMap = mutableMapOf<Long, Long>()
             for (child in bundle.children) {
+                if (idMap.containsKey(child.id)) continue // duplicate id in file
                 val newId = dao.insertChild(
                     ChildEntity(
                         name = child.name, birthEpochDay = child.birthEpochDay,
@@ -298,12 +331,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 updateSettings { it.copy(selectedChildId = first, onboarded = true) }
             }
             afterChange()
-            onDone("Imported ${bundle.children.size} child profile(s) and $entryCount entries.")
+            onDone("Imported ${idMap.size} child profile(s) and $entryCount entries.")
+          }
         }
     }
 
     fun importCsvEntries(rows: List<Pair<String, EntryData>>, onDone: (String) -> Unit) {
         viewModelScope.launch {
+          db.withTransaction {
             val existing = dao.children().map { it.toData() }
             val byName = existing.associateBy { it.name }.toMutableMap()
             var count = 0
@@ -325,6 +360,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
             afterChange()
             onDone("Imported $count entries from CSV.")
+          }
         }
     }
 
@@ -361,11 +397,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 demo += EntryData(childId = childId, type = EntryType.DIAPER, startMs = at(d, 18, 5), subtype = "wet", source = "sample")
                 demo += EntryData(childId = childId, type = EntryType.PUMP, startMs = at(d, 20, 0), endMs = at(d, 20, 15), amountMl = 90.0, source = "sample")
             }
-            // Don't seed future entries for today.
+            // Don't seed future entries for today, and never seed a "completed"
+            // entry ending in the future (it would inflate today's totals).
             val now = System.currentTimeMillis()
-            demo.filter { it.startMs <= now }.forEach {
-                dao.insertEntry(EntryEntity.from(it))
-            }
+            demo.filter { it.startMs <= now && (it.endMs == null || it.endMs <= now) }
+                .forEach { dao.insertEntry(EntryEntity.from(it)) }
             listOf(
                 GrowthData(childId = childId, atMs = at(60, 10, 0), weightKg = 3.9, heightCm = 52.0, headCm = 36.5),
                 GrowthData(childId = childId, atMs = at(30, 10, 0), weightKg = 4.8, heightCm = 56.0, headCm = 38.2),

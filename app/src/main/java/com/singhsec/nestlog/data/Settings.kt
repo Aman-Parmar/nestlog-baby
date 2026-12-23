@@ -40,7 +40,9 @@ class SettingsStore(private val context: Context) {
         val lastBottleMl = floatPreferencesKey("last_bottle_ml")
     }
 
-    val flow: Flow<AppSettings> = context.dataStore.data.map { p ->
+    val flow: Flow<AppSettings> = context.dataStore.data.map { p -> p.toSettings() }
+
+    private fun androidx.datastore.preferences.core.Preferences.toSettings(): AppSettings =
         AppSettings(
             imperial = p[Keys.imperial] ?: false,
             themeMode = runCatching { ThemeMode.valueOf(p[Keys.theme] ?: "SYSTEM") }
@@ -53,11 +55,15 @@ class SettingsStore(private val context: Context) {
             proCached = p[Keys.proCached] ?: false,
             lastBottleMl = (p[Keys.lastBottleMl] ?: 120f).toDouble()
         )
-    }
 
-    suspend fun update(transform: (AppSettings) -> AppSettings, current: AppSettings) {
-        val next = transform(current)
+    /**
+     * Atomic read-transform-write inside the DataStore edit, so concurrent
+     * updates (billing cache, bottle amount, child selection) cannot clobber
+     * each other from stale snapshots.
+     */
+    suspend fun update(transform: (AppSettings) -> AppSettings) {
         context.dataStore.edit { p ->
+            val next = transform(p.toSettings())
             p[Keys.imperial] = next.imperial
             p[Keys.theme] = next.themeMode.name
             p[Keys.reminderEnabled] = next.reminderEnabled

@@ -69,7 +69,7 @@ class FeedReminderWorker(
             .setContentIntent(pending)
             .setAutoCancel(true)
             .build()
-        NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
+        NotificationManagerCompat.from(context).notify(NOTIFICATION_ID + childName.hashCode(), notification)
     }
 
     companion object {
@@ -79,19 +79,32 @@ class FeedReminderWorker(
         private const val KEY_INTERVAL_MS = "interval_ms"
         private const val WORK_NAME = "feed_reminder"
 
-        fun schedule(context: Context, childId: Long, intervalHours: Float) {
+        fun schedule(
+            context: Context,
+            childId: Long,
+            intervalHours: Float,
+            delayMs: Long? = null
+        ) {
             val intervalMs = (intervalHours * 3600_000f).toLong().coerceAtLeast(15 * 60_000L)
             val request = OneTimeWorkRequestBuilder<FeedReminderWorker>()
-                .setInitialDelay(intervalMs, TimeUnit.MILLISECONDS)
+                .setInitialDelay(
+                    (delayMs ?: intervalMs).coerceAtLeast(60_000L),
+                    TimeUnit.MILLISECONDS
+                )
                 .setInputData(workDataOf(KEY_CHILD_ID to childId, KEY_INTERVAL_MS to intervalMs))
                 .build()
+            // Per-child unique work: twins/siblings must not overwrite each other.
             WorkManager.getInstance(context).enqueueUniqueWork(
-                WORK_NAME, ExistingWorkPolicy.REPLACE, request
+                "${WORK_NAME}_$childId", ExistingWorkPolicy.REPLACE, request
             )
         }
 
-        fun cancel(context: Context) {
-            WorkManager.getInstance(context).cancelUniqueWork(WORK_NAME)
+        fun cancel(context: Context, childId: Long? = null) {
+            if (childId != null) {
+                WorkManager.getInstance(context).cancelUniqueWork("${WORK_NAME}_$childId")
+            } else {
+                WorkManager.getInstance(context).cancelAllWorkByTag(WORK_NAME)
+            }
         }
     }
 }

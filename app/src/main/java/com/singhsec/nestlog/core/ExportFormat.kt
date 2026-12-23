@@ -78,9 +78,11 @@ object ExportFormat {
 
     private class Parser(private val s: String) {
         var pos = 0
+        private var depth = 0
         fun parse(): Any? {
             val v = value()
             ws()
+            if (pos != s.length) throw IllegalArgumentException("Trailing content after JSON")
             return v
         }
         private fun ws() { while (pos < s.length && s[pos].isWhitespace()) pos++ }
@@ -88,8 +90,15 @@ object ExportFormat {
             ws()
             if (pos >= s.length) throw IllegalArgumentException("Unexpected end of JSON")
             return when (s[pos]) {
-                '{' -> obj()
-                '[' -> arr()
+                '{', '[' -> {
+                    // Bound recursion so a crafted file cannot stack-overflow import.
+                    if (++depth > 64) throw IllegalArgumentException("JSON nested too deeply")
+                    try {
+                        if (s[pos] == '{') obj() else arr()
+                    } finally {
+                        depth--
+                    }
+                }
                 '"' -> str()
                 't' -> { expect("true"); true }
                 'f' -> { expect("false"); false }
@@ -133,7 +142,9 @@ object ExportFormat {
             }
         }
         private fun str(): String {
-            if (s[pos] != '"') throw IllegalArgumentException("Expected string at $pos")
+            if (pos >= s.length || s[pos] != '"') {
+                throw IllegalArgumentException("Expected string at $pos")
+            }
             pos++
             val sb = StringBuilder()
             while (pos < s.length) {
@@ -152,8 +163,13 @@ object ExportFormat {
                             'b' -> sb.append('\b')
                             'f' -> sb.append('\u000C')
                             'u' -> {
-                                val hex = s.substring(pos, minOf(pos + 4, s.length))
-                                sb.append(hex.toInt(16).toChar())
+                                if (pos + 4 > s.length) {
+                                    throw IllegalArgumentException("Bad unicode escape")
+                                }
+                                val hex = s.substring(pos, pos + 4)
+                                val code = hex.toIntOrNull(16)
+                                    ?: throw IllegalArgumentException("Bad unicode escape")
+                                sb.append(code.toChar())
                                 pos += 4
                             }
                             else -> sb.append(e)
@@ -167,7 +183,11 @@ object ExportFormat {
         private fun num(): Double {
             val start = pos
             while (pos < s.length && (s[pos].isDigit() || s[pos] in "-+.eE")) pos++
-            return s.substring(start, pos).toDouble()
+            if (start == pos) throw IllegalArgumentException("Bad JSON value at $pos")
+            val number = s.substring(start, pos).toDoubleOrNull()
+                ?: throw IllegalArgumentException("Bad JSON number at $start")
+            if (!number.isFinite()) throw IllegalArgumentException("Non-finite JSON number")
+            return number
         }
     }
 
@@ -184,34 +204,59 @@ object ExportFormat {
         this[key] as? String ?: default
     private fun Map<String, Any?>.strOrNull(key: String): String? = this[key] as? String
 
+    private fun saneAmount(v: Double?): Double? =
+        v?.takeIf { it.isFinite() && it in 0.0..2000.0 }
+    private fun saneTemp(v: Double?): Double? =
+        v?.takeIf { it.isFinite() && it in 25.0..45.0 }
+    private fun saneGrowth(v: Double?, max: Double): Double? =
+        v?.takeIf { it.isFinite() && it > 0 && it <= max }
+    private fun saneSide(v: String?): String? = v?.takeIf { it == "L" || it == "R" }
+    private fun saneSubtype(type: EntryType, v: String?): String? = when (type) {
+        EntryType.DIAPER -> v?.takeIf { it in setOf("wet", "dirty", "mixed") }
+        EntryType.BOTTLE -> v?.takeIf { it in setOf("breastmilk", "formula") }
+        else -> null
+    }
+
     fun fromJson(text: String): Bundle {
         val root = asObj(Parser(text).parse())
+        if (root.isEmpty() || (root["children"] !is List<*> && root["entries"] !is List<*>)) {
+            throw IllegalArgumentException("Not a Nesthaven backup file")
+        }
+        val app = root["app"] as? String
+        if (app != null && app != "nesthaven") {
+            throw IllegalArgumentException("Not a Nesthaven backup file")
+        }
         val children = asList(root["children"]).map { raw ->
             val o = asObj(raw)
             ChildData(
                 id = o.long("id"),
-                name = o.str("name", "Baby"),
-                birthEpochDay = o.long("birthEpochDay"),
-                colorIndex = o.long("colorIndex").toInt(),
-                createdAtMs = o.long("createdAtMs")
+                name = o.str("name", "Baby").trim().take(60).ifBlank { "Baby" },
+                // Clamp to a plausible range so age math cannot explode.
+                birthEpochDay = o.long("birthEpochDay").coerceIn(-25567L, 47482L),
+                colorIndex = ((o.long("colorIndex") % 6) + 6).toInt() % 6,
+                createdAtMs = o.long("createdAtMs").coerceAtLeast(0)
             )
         }
         val entries = asList(root["entries"]).map { raw ->
             val o = asObj(raw)
+            val type = EntryType.fromName(o.str("type", "NOTE"))
+            val start = o.long("startMs").coerceAtLeast(0)
             EntryData(
                 id = o.long("id"),
                 childId = o.long("childId"),
-                type = EntryType.fromName(o.str("type", "NOTE")),
-                startMs = o.long("startMs"),
-                endMs = o.longOrNull("endMs"),
-                amountMl = o.doubleOrNull("amountMl"),
-                side = o.strOrNull("side"),
-                subtype = o.strOrNull("subtype"),
-                note = o.str("note"),
-                tempC = o.doubleOrNull("tempC"),
-                leftMs = o.long("leftMs"),
-                rightMs = o.long("rightMs"),
+                type = type,
+                startMs = start,
+                endMs = o.longOrNull("endMs")?.coerceAtLeast(start),
+                amountMl = saneAmount(o.doubleOrNull("amountMl")),
+                side = saneSide(o.strOrNull("side")),
+                subtype = saneSubtype(type, o.strOrNull("subtype")),
+                note = o.str("note").take(2000),
+                tempC = saneTemp(o.doubleOrNull("tempC")),
+                leftMs = o.long("leftMs").coerceIn(0, 24 * 3600_000L),
+                rightMs = o.long("rightMs").coerceIn(0, 24 * 3600_000L),
                 source = o.str("source", "import")
+                    .takeIf { it in setOf("phone", "watch", "widget", "import", "sample") }
+                    ?: "import"
             )
         }
         val growth = asList(root["growth"]).map { raw ->
@@ -219,23 +264,28 @@ object ExportFormat {
             GrowthData(
                 id = o.long("id"),
                 childId = o.long("childId"),
-                atMs = o.long("atMs"),
-                weightKg = o.doubleOrNull("weightKg"),
-                heightCm = o.doubleOrNull("heightCm"),
-                headCm = o.doubleOrNull("headCm")
+                atMs = o.long("atMs").coerceAtLeast(0),
+                weightKg = saneGrowth(o.doubleOrNull("weightKg"), 100.0),
+                heightCm = saneGrowth(o.doubleOrNull("heightCm"), 250.0),
+                headCm = saneGrowth(o.doubleOrNull("headCm"), 100.0)
             )
         }
         val milestones = asList(root["milestones"]).map { raw ->
             val o = asObj(raw)
-            Triple(o.long("childId"), o.str("key"), o.long("doneAtMs"))
+            Triple(o.long("childId"), o.str("key").take(64), o.long("doneAtMs").coerceAtLeast(0))
         }
         return Bundle(children, entries, growth, milestones)
     }
 
     // ---------- CSV ----------
 
-    private fun csvCell(s: String): String =
-        if (s.any { it == ',' || it == '"' || it == '\n' }) "\"" + s.replace("\"", "\"\"") + "\"" else s
+    private fun csvCell(s: String): String {
+        // Neutralize spreadsheet formula injection from free-text notes/names.
+        val safe = if (s.firstOrNull() in setOf('=', '+', '-', '@', '\t', '\r')) "'$s" else s
+        return if (safe.any { it == ',' || it == '"' || it == '\n' }) {
+            "\"" + safe.replace("\"", "\"\"") + "\""
+        } else safe
+    }
 
     fun entriesToCsv(entries: List<EntryData>, childNames: Map<Long, String>): String = buildString {
         append("child,type,start_iso,end_iso,start_ms,end_ms,amount_ml,side,subtype,temp_c,left_ms,right_ms,note,source\n")
@@ -276,21 +326,26 @@ object ExportFormat {
         for (row in rows.drop(1)) {
             if (row.all { it.isBlank() }) continue
             fun cell(i: Int): String = if (i in row.indices) row[i].trim() else ""
-            val start = cell(iStart).toLongOrNull() ?: continue
+            val start = (cell(iStart).toLongOrNull() ?: continue).coerceAtLeast(0)
+            val type = EntryType.fromName(cell(iType))
+            fun unformula(v: String): String =
+                if (v.length > 1 && v[0] == '\'' && v[1] in setOf('=', '+', '-', '@')) {
+                    v.drop(1)
+                } else v
             out.add(
-                cell(iChild) to EntryData(
+                unformula(cell(iChild)).take(60) to EntryData(
                     childId = 0,
-                    type = EntryType.fromName(cell(iType)),
+                    type = type,
                     startMs = start,
-                    endMs = cell(iEnd).toLongOrNull(),
-                    amountMl = cell(iAmt).toDoubleOrNull(),
-                    side = cell(iSide).ifBlank { null },
-                    subtype = cell(iSub).ifBlank { null },
-                    note = cell(iNote),
-                    tempC = cell(iTemp).toDoubleOrNull(),
-                    leftMs = cell(iLeft).toLongOrNull() ?: 0,
-                    rightMs = cell(iRight).toLongOrNull() ?: 0,
-                    source = cell(iSource).ifBlank { "import" }
+                    endMs = cell(iEnd).toLongOrNull()?.coerceAtLeast(start),
+                    amountMl = saneAmount(cell(iAmt).toDoubleOrNull()),
+                    side = saneSide(cell(iSide).ifBlank { null }),
+                    subtype = saneSubtype(type, cell(iSub).ifBlank { null }),
+                    note = unformula(cell(iNote)).take(2000),
+                    tempC = saneTemp(cell(iTemp).toDoubleOrNull()),
+                    leftMs = (cell(iLeft).toLongOrNull() ?: 0).coerceIn(0, 24 * 3600_000L),
+                    rightMs = (cell(iRight).toLongOrNull() ?: 0).coerceIn(0, 24 * 3600_000L),
+                    source = "import"
                 )
             )
         }

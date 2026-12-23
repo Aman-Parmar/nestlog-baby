@@ -58,6 +58,7 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
     val state: StateFlow<BillingState> = _state
 
     private var productDetails: Map<String, ProductDetails> = emptyMap()
+    private var connecting = false
 
     private val client: BillingClient = BillingClient.newBuilder(context.applicationContext)
         .setListener(this)
@@ -71,8 +72,11 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
             scope.launch { refresh() }
             return
         }
+        if (connecting) return
+        connecting = true
         client.startConnection(object : BillingClientStateListener {
             override fun onBillingSetupFinished(result: BillingResult) {
+                connecting = false
                 if (result.responseCode == BillingClient.BillingResponseCode.OK) {
                     _state.value = _state.value.copy(connected = true)
                     scope.launch { refresh() }
@@ -85,6 +89,7 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
             }
 
             override fun onBillingServiceDisconnected() {
+                connecting = false
                 _state.value = _state.value.copy(connected = false)
             }
         })
@@ -114,9 +119,12 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
                         .build()
                 )
             ).build()
-        val found = mutableMapOf<String, ProductDetails>()
-        queryProductDetails(subsParams).forEach { found[it.productId] = it }
-        queryProductDetails(inappParams).forEach { found[it.productId] = it }
+        val subs = queryProductDetails(subsParams)
+        val inapp = queryProductDetails(inappParams)
+        if (subs == null && inapp == null) return // transient Play error: keep offers
+        val found = productDetails.toMutableMap()
+        subs?.forEach { found[it.productId] = it }
+        inapp?.forEach { found[it.productId] = it }
         productDetails = found
         _state.value = _state.value.copy(offers = found.values.map { toOffer(it) }
             .sortedBy { Products.ALL.indexOf(it.productId) })
@@ -124,21 +132,42 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
 
     private suspend fun queryProductDetails(
         params: QueryProductDetailsParams
-    ): List<ProductDetails> = suspendCancellableCoroutine { cont ->
+    ): List<ProductDetails>? = suspendCancellableCoroutine { cont ->
+        if (!client.isReady) {
+            cont.resume(null)
+            return@suspendCancellableCoroutine
+        }
         client.queryProductDetailsAsync(params) { result, details ->
             if (cont.isActive) {
                 cont.resume(
                     if (result.responseCode == BillingClient.BillingResponseCode.OK) {
                         details.productDetailsList
-                    } else emptyList()
+                    } else null
                 )
             }
         }
     }
 
+    /**
+     * Annual must surface the 7-day-trial offer when Play returns several
+     * offers; other plans prefer the plain base-plan offer (no trial phase).
+     */
+    private fun pickOffer(details: ProductDetails) =
+        details.subscriptionOfferDetails?.let { offers ->
+            if (details.productId == Products.ANNUAL) {
+                offers.firstOrNull { offer ->
+                    offer.pricingPhases.pricingPhaseList.any { it.priceAmountMicros == 0L }
+                } ?: offers.firstOrNull()
+            } else {
+                offers.firstOrNull { offer ->
+                    offer.pricingPhases.pricingPhaseList.none { it.priceAmountMicros == 0L }
+                } ?: offers.firstOrNull()
+            }
+        }
+
     private fun toOffer(details: ProductDetails): OfferInfo {
         return if (details.productType == BillingClient.ProductType.SUBS) {
-            val offer = details.subscriptionOfferDetails?.firstOrNull()
+            val offer = pickOffer(details)
             val phases = offer?.pricingPhases?.pricingPhaseList.orEmpty()
             val paidPhase = phases.lastOrNull()
             val hasTrial = phases.any { it.priceAmountMicros == 0L }
@@ -168,9 +197,11 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
 
     /** Entitlement = any owned, purchased Pro product (subs in grace/hold still returned by Play). */
     suspend fun queryEntitlement() {
-        val owned = mutableListOf<Purchase>()
-        owned += queryPurchases(BillingClient.ProductType.SUBS)
-        owned += queryPurchases(BillingClient.ProductType.INAPP)
+        val subs = queryPurchases(BillingClient.ProductType.SUBS)
+        val inapp = queryPurchases(BillingClient.ProductType.INAPP)
+        // A transient Play failure must not strip Pro from a paying parent.
+        if (subs == null || inapp == null) return
+        val owned = subs + inapp
         val proPurchases = owned.filter { p ->
             p.products.any { it in Products.ALL } &&
                 p.purchaseState == Purchase.PurchaseState.PURCHASED
@@ -179,14 +210,18 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
         _state.value = _state.value.copy(isPro = proPurchases.isNotEmpty())
     }
 
-    private suspend fun queryPurchases(type: String): List<Purchase> =
+    private suspend fun queryPurchases(type: String): List<Purchase>? =
         suspendCancellableCoroutine { cont ->
+            if (!client.isReady) {
+                cont.resume(null)
+                return@suspendCancellableCoroutine
+            }
             val params = QueryPurchasesParams.newBuilder().setProductType(type).build()
             client.queryPurchasesAsync(params) { result, purchases ->
                 if (cont.isActive) {
                     cont.resume(
                         if (result.responseCode == BillingClient.BillingResponseCode.OK) purchases
-                        else emptyList()
+                        else null
                     )
                 }
             }
@@ -211,7 +246,7 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
         val productParams = BillingFlowParams.ProductDetailsParams.newBuilder()
             .setProductDetails(details)
         if (details.productType == BillingClient.ProductType.SUBS) {
-            val token = details.subscriptionOfferDetails?.firstOrNull()?.offerToken
+            val token = pickOffer(details)?.offerToken
             if (token != null) productParams.setOfferToken(token)
         }
         val flowParams = BillingFlowParams.newBuilder()

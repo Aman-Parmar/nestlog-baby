@@ -123,6 +123,15 @@ interface NesthavenDao {
     @Query("SELECT * FROM entries WHERE childId = :childId AND endMs IS NULL AND type IN ('BREAST','SLEEP','PUMP','TUMMY') ORDER BY startMs DESC")
     suspend fun runningEntries(childId: Long): List<EntryEntity>
 
+    @Query("SELECT * FROM entries WHERE source = :source LIMIT 1")
+    suspend fun entryBySource(source: String): EntryEntity?
+
+    @Query(
+        "SELECT * FROM entries WHERE childId = :childId AND type = 'BREAST' " +
+            "ORDER BY startMs DESC LIMIT 1"
+    )
+    suspend fun latestBreast(childId: Long): EntryEntity?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertEntry(entry: EntryEntity): Long
 
