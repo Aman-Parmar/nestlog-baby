@@ -585,48 +585,52 @@ private fun RunningBanner(entry: EntryData, nowMs: Long, actions: Actions) {
         shape = RoundedCornerShape(32.dp),
         color = softColorFor(entry.type)
     ) {
-        Row(
-            Modifier.padding(18.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Box(
-                    Modifier.size(52.dp).clip(CircleShape)
-                        .background(colorFor(entry.type).copy(alpha = if (motion) pulse * 0.35f else 0.25f))
-                )
-                Icon(
-                    iconFor(entry.type), contentDescription = null,
-                    tint = colorFor(entry.type), modifier = Modifier.size(26.dp)
-                )
+        Column(Modifier.padding(18.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(contentAlignment = Alignment.Center) {
+                    Box(
+                        Modifier.size(52.dp).clip(CircleShape)
+                            .background(colorFor(entry.type).copy(alpha = if (motion) pulse * 0.35f else 0.25f))
+                    )
+                    Icon(
+                        iconFor(entry.type), contentDescription = null,
+                        tint = colorFor(entry.type), modifier = Modifier.size(26.dp)
+                    )
+                }
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Eyebrow(
+                        entry.type.label + if (entry.type == EntryType.BREAST) {
+                            " · ${if (entry.side == "R") "Right" else "Left"}"
+                        } else "",
+                        color = colorFor(entry.type)
+                    )
+                    Text(
+                        Logic.formatClockDuration(entry.durationMs(nowMs)),
+                        style = MaterialTheme.typography.headlineMedium,
+                        maxLines = 1
+                    )
+                }
             }
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Eyebrow(
-                    entry.type.label + if (entry.type == EntryType.BREAST) {
-                        " · ${if (entry.side == "R") "Right" else "Left"}"
-                    } else "",
-                    color = colorFor(entry.type)
-                )
-                Text(
-                    Logic.formatClockDuration(entry.durationMs(nowMs)),
-                    style = MaterialTheme.typography.headlineMedium
-                )
+            Spacer(Modifier.height(14.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (entry.type == EntryType.BREAST) {
+                    OutlinedButton(
+                        onClick = { actions.onSwitchSide(entry) },
+                        shape = RoundedCornerShape(50),
+                        modifier = Modifier.weight(1f).heightIn(min = 52.dp)
+                    ) { Text("Switch side") }
+                }
+                Button(
+                    onClick = { actions.onStopTimer(entry) },
+                    shape = RoundedCornerShape(50),
+                    modifier = Modifier.weight(1f).heightIn(min = 52.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = paletteFor(entry.type).main,
+                        contentColor = Color.White
+                    )
+                ) { Text("Stop") }
             }
-            if (entry.type == EntryType.BREAST) {
-                OutlinedButton(
-                    onClick = { actions.onSwitchSide(entry) },
-                    shape = RoundedCornerShape(50)
-                ) { Text("Switch") }
-                Spacer(Modifier.width(8.dp))
-            }
-            Button(
-                onClick = { actions.onStopTimer(entry) },
-                shape = RoundedCornerShape(50),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = paletteFor(entry.type).main,
-                    contentColor = Color.White
-                )
-            ) { Text("Stop") }
         }
     }
 }
@@ -1654,6 +1658,27 @@ fun MoreScreen(state: UiState, actions: Actions) {
                 Spacer(Modifier.height(14.dp))
                 Text("Theme", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(16.dp))
+                Button(
+                    onClick = { actions.onCreateChild(name.ifBlank { "Baby" }, birthDay) },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 58.dp),
+                    shape = RoundedCornerShape(50),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Nest.Rose, contentColor = Color.White
+                    )
+                ) {
+                    Text(
+                        "Start logging — free",
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+                OutlinedButton(
+                    onClick = actions.onSeedDemo,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
+                    shape = RoundedCornerShape(50)
+                ) { Text("Explore with sample data first") }
+                Spacer(Modifier.height(14.dp))
                 Row(
                     Modifier.clip(RoundedCornerShape(50))
                         .background(if (isDarkSurface()) Nest.NightRaised else Nest.CreamDeep)
@@ -1955,26 +1980,7 @@ fun OnboardingScreen(state: UiState, actions: Actions) {
                         modifier = Modifier.weight(1f)
                     ) { actions.onUpdateSettings { it.copy(imperial = true) } }
                 }
-                Spacer(Modifier.height(20.dp))
-                Button(
-                    onClick = { actions.onCreateChild(name.ifBlank { "Baby" }, birthDay) },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 58.dp),
-                    shape = RoundedCornerShape(50),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Nest.Rose, contentColor = Color.White
-                    )
-                ) {
-                    Text(
-                        "Start logging — free",
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                }
-                Spacer(Modifier.height(10.dp))
-                OutlinedButton(
-                    onClick = actions.onSeedDemo,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
-                    shape = RoundedCornerShape(50)
-                ) { Text("Explore with sample data first") }
+
             }
         }
         item {
