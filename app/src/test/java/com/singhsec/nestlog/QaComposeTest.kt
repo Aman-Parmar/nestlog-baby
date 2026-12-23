@@ -33,14 +33,14 @@ import com.singhsec.nestlog.data.AppSettings
 import com.singhsec.nestlog.data.ThemeMode
 import com.singhsec.nestlog.ui.Actions
 import com.singhsec.nestlog.ui.ChartsScreen
-import com.singhsec.nestlog.ui.ChildDialog
+import com.singhsec.nestlog.ui.ChildDialogContent
 import com.singhsec.nestlog.ui.ChildHeader
 import com.singhsec.nestlog.ui.ConfirmDialog
 import com.singhsec.nestlog.ui.Demo
-import com.singhsec.nestlog.ui.EditEntryDialog
-import com.singhsec.nestlog.ui.GrowthDialog
+import com.singhsec.nestlog.ui.EditEntryDialogContent
+import com.singhsec.nestlog.ui.GrowthDialogContent
 import com.singhsec.nestlog.ui.GrowthScreen
-import com.singhsec.nestlog.ui.LogDialog
+import com.singhsec.nestlog.ui.LogDialogContent
 import com.singhsec.nestlog.ui.MoreScreen
 import com.singhsec.nestlog.ui.NesthavenTheme
 import com.singhsec.nestlog.ui.OnboardingScreen
@@ -70,7 +70,6 @@ class QaComposeTest {
     // AlertDialog + OutlinedTextField never idles under Robolectric (cursor
     // blink), so dialog tests drive semantics actions directly, bypassing
     // touch injection + waitForIdle. Callbacks under test are identical.
-    private fun freezeClock() { rule.mainClock.autoAdvance = false }
     private fun clickText(text: String) {
         rule.onNodeWithText(text).performSemanticsAction(
             androidx.compose.ui.semantics.SemanticsActions.OnClick
@@ -525,7 +524,7 @@ class QaComposeTest {
         )
         rule.setContent {
             Wrap(state) {
-                LogDialog(type, state, onDismiss = {},
+                LogDialogContent(type, state, onDismiss = {},
                     onLog = { logged.add(it) },
                     onStartTimer = { t, s -> started.add(t to s) })
             }
@@ -540,7 +539,6 @@ class QaComposeTest {
     }
 
     @Test(timeout = 20_000) fun logBottleSave() {
-        freezeClock()
         val (logged, _, _) = logDialog(EntryType.BOTTLE)
         clickText("Formula")
         clickText("Save")
@@ -550,7 +548,6 @@ class QaComposeTest {
     }
 
     @Test(timeout = 20_000) fun logDiaperSave() {
-        freezeClock()
         val (logged, _, _) = logDialog(EntryType.DIAPER)
         clickText("Both")
         clickText("Save")
@@ -581,7 +578,6 @@ class QaComposeTest {
     }
 
     @Test(timeout = 20_000) fun logSolidsAndNote() {
-        freezeClock()
         val (logged, _, _) = logDialog(EntryType.SOLIDS)
         setField(0, "sweet potato")
         clickText("Save")
@@ -589,7 +585,6 @@ class QaComposeTest {
     }
 
     @Test(timeout = 20_000) fun logTempValidationImperial() {
-        freezeClock()
         val (logged, _, _) = logDialog(EntryType.TEMP, imperial = true)
 setField(0, "200")
         rule.onNodeWithText("Save").assertIsNotEnabled()
@@ -608,7 +603,6 @@ setField(0, "200")
 
     // ---- Edit dialog ----
     @Test(timeout = 20_000) fun editEntrySaveAndClearFields() {
-        freezeClock()
         var saved: EntryData? = null
         val state = Demo.state(pro = true)
         val entry = EntryData(
@@ -618,7 +612,7 @@ setField(0, "200")
         )
         rule.setContent {
             Wrap(state) {
-                EditEntryDialog(entry, state, onDismiss = {},
+                EditEntryDialogContent(entry, state, onDismiss = {},
                     onSave = { saved = it }, onDelete = {})
             }
         }
@@ -631,7 +625,6 @@ setField(0, "")
     }
 
     @Test(timeout = 20_000) fun editEntryInvalidAmountAndDeleteConfirm() {
-        freezeClock()
         var deleted: EntryData? = null
         val state = Demo.state(pro = true)
         val entry = EntryData(
@@ -640,7 +633,7 @@ setField(0, "")
         )
         rule.setContent {
             Wrap(state) {
-                EditEntryDialog(entry, state, onDismiss = {},
+                EditEntryDialogContent(entry, state, onDismiss = {},
                     onSave = {}, onDelete = { deleted = it })
             }
         }
@@ -652,7 +645,6 @@ setField(0, "99999")
     }
 
     @Test(timeout = 20_000) fun editEntryTimeShiftValidation() {
-        freezeClock()
         val state = Demo.state(pro = true)
         // Entry ending 2 minutes ago: shifting start +5m repeatedly past end invalidates.
         val entry = EntryData(
@@ -660,7 +652,7 @@ setField(0, "99999")
             startMs = Demo.nowMs() - 10 * 60_000, endMs = Demo.nowMs() - 2 * 60_000
         )
         rule.setContent {
-            Wrap(state) { EditEntryDialog(entry, state, onDismiss = {}, onSave = {}, onDelete = {}) }
+            Wrap(state) { EditEntryDialogContent(entry, state, onDismiss = {}, onSave = {}, onDelete = {}) }
         }
         rule.onNodeWithText("Save").assertIsEnabled()
         clickText("Start +5m")
@@ -673,10 +665,9 @@ setField(0, "99999")
 
     // ---- Child / growth / pump-stop / confirm dialogs ----
     @Test(timeout = 20_000) fun childDialogSave() {
-        freezeClock()
         var saved: Pair<String, Long>? = null
         rule.setContent {
-            Wrap { ChildDialog(null, onDismiss = {}, onSave = { n, d -> saved = n to d }) }
+            Wrap { ChildDialogContent(null, onDismiss = {}, onSave = { n, d -> saved = n to d }) }
         }
         setField(0, "Leo")
         clickText("Save")
@@ -684,12 +675,11 @@ setField(0, "99999")
     }
 
     @Test(timeout = 20_000) fun growthDialogValidationAndImperialSave() {
-        freezeClock()
         var saved: GrowthData? = null
         val base = Demo.state(pro = true)
         val state = base.copy(settings = base.settings.copy(imperial = true))
         rule.setContent {
-            Wrap(state) { GrowthDialog(state, onDismiss = {}, onSave = { saved = it }) }
+            Wrap(state) { GrowthDialogContent(state, onDismiss = {}, onSave = { saved = it }) }
         }
         rule.onNodeWithText("Save").assertIsNotEnabled()
 setField(0, "12.5") // lb
@@ -701,9 +691,8 @@ setField(0, "12.5") // lb
     }
 
     @Test(timeout = 20_000) fun growthDialogInvalidRange() {
-        freezeClock()
         val state = Demo.state(pro = true)
-        rule.setContent { Wrap(state) { GrowthDialog(state, onDismiss = {}, onSave = {}) } }
+        rule.setContent { Wrap(state) { GrowthDialogContent(state, onDismiss = {}, onSave = {}) } }
         setField(0, "500")
         rule.onNodeWithText("Save").assertIsNotEnabled()
     }

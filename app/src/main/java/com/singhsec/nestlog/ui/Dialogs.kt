@@ -132,6 +132,24 @@ fun LogDialog(
     onLog: (EntryData) -> Unit,
     onStartTimer: (EntryType, String?) -> Unit
 ) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Log ${type.label.lowercase()}") },
+        text = { LogDialogContent(type, state, onDismiss, onLog, onStartTimer) },
+        confirmButton = {},
+        dismissButton = {}
+    )
+}
+
+/** Dialog body, separated so JVM tests can render it without a dialog window. */
+@Composable
+internal fun LogDialogContent(
+    type: EntryType,
+    state: UiState,
+    onDismiss: () -> Unit,
+    onLog: (EntryData) -> Unit,
+    onStartTimer: (EntryType, String?) -> Unit
+) {
     val child = state.selectedChild ?: return
     val imperial = state.settings.imperial
     var amountMl by remember { mutableDoubleStateOf(state.settings.lastBottleMl) }
@@ -151,11 +169,7 @@ fun LogDialog(
     val tempC = tempText.toDoubleOrNull()?.let { if (imperial) Logic.fToC(it) else it }
     val tempValid = type != EntryType.TEMP || (tempC != null && tempC in 30.0..45.0)
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Log ${type.label.lowercase()}") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (alreadyRunning) {
                     Text(
                         "${type.label} is already running — stop it from the Today tab first.",
@@ -321,9 +335,8 @@ fun LogDialog(
                         singleLine = true, modifier = Modifier.fillMaxWidth()
                     )
                 }
-            }
-        },
-        confirmButton = {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
             if (type == EntryType.BOTTLE || type == EntryType.DIAPER ||
                 type == EntryType.SOLIDS || type == EntryType.TEMP ||
                 type == EntryType.NOTE || type == EntryType.PUMP
@@ -347,15 +360,29 @@ fun LogDialog(
                     }
                 ) { Text("Save") }
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
         }
-    )
+    }
 }
 
 @Composable
 fun EditEntryDialog(
+    entry: EntryData,
+    state: UiState,
+    onDismiss: () -> Unit,
+    onSave: (EntryData) -> Unit,
+    onDelete: (EntryData) -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Edit ${entry.type.label.lowercase()}") },
+        text = { EditEntryDialogContent(entry, state, onDismiss, onSave, onDelete) },
+        confirmButton = {},
+        dismissButton = {}
+    )
+}
+
+@Composable
+internal fun EditEntryDialogContent(
     entry: EntryData,
     state: UiState,
     onDismiss: () -> Unit,
@@ -399,11 +426,7 @@ fun EditEntryDialog(
         (endMs == null || (endMs!! >= startMs && endMs!! <= now + 5 * 60_000L))
     val valid = amountValid && tempValid && timesValid
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Edit ${entry.type.label.lowercase()}") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
                     "Started ${Logic.dateLabel(java.time.Instant.ofEpochMilli(startMs).atZone(zone).toLocalDate())} " +
                         Logic.timeLabel(startMs, zone) +
@@ -488,9 +511,8 @@ fun EditEntryDialog(
                 TextButton(onClick = { confirmDelete = true }) {
                     Text("Delete this entry", color = MaterialTheme.colorScheme.error)
                 }
-            }
-        },
-        confirmButton = {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
             Button(
                 enabled = valid,
                 onClick = {
@@ -512,9 +534,8 @@ fun EditEntryDialog(
                     onDismiss()
                 }
             ) { Text("Save") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
-    )
+        }
+    }
     if (pickingStart) {
         DateTimePickerDialog(
             initialMs = startMs,
@@ -550,16 +571,27 @@ fun ChildDialog(
     onDismiss: () -> Unit,
     onSave: (String, Long) -> Unit
 ) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (existing == null) "Add a child" else "Edit child") },
+        text = { ChildDialogContent(existing, onDismiss, onSave) },
+        confirmButton = {},
+        dismissButton = {}
+    )
+}
+
+@Composable
+internal fun ChildDialogContent(
+    existing: ChildData?,
+    onDismiss: () -> Unit,
+    onSave: (String, Long) -> Unit
+) {
     var name by remember { mutableStateOf(existing?.name ?: "") }
     var birthDay by remember {
         mutableLongStateOf(existing?.birthEpochDay ?: LocalDate.now().toEpochDay())
     }
     var showDatePicker by remember { mutableStateOf(false) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (existing == null) "Add a child" else "Edit child") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
                     value = name, onValueChange = { name = it.take(60) },
                     label = { Text("Name") }, singleLine = true,
@@ -569,15 +601,13 @@ fun ChildDialog(
                     onClick = { showDatePicker = true },
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Born ${LocalDate.ofEpochDay(birthDay)}") }
-            }
-        },
-        confirmButton = {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
             Button(onClick = { onSave(name.ifBlank { "Baby" }, birthDay); onDismiss() }) {
                 Text("Save")
             }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
-    )
+        }
+    }
     if (showDatePicker) {
         BirthDatePicker(
             initialEpochDay = birthDay,
@@ -589,6 +619,21 @@ fun ChildDialog(
 
 @Composable
 fun GrowthDialog(
+    state: UiState,
+    onDismiss: () -> Unit,
+    onSave: (GrowthData) -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Add measurement") },
+        text = { GrowthDialogContent(state, onDismiss, onSave) },
+        confirmButton = {},
+        dismissButton = {}
+    )
+}
+
+@Composable
+internal fun GrowthDialogContent(
     state: UiState,
     onDismiss: () -> Unit,
     onSave: (GrowthData) -> Unit
@@ -608,11 +653,7 @@ fun GrowthDialog(
         (weight.isBlank() || (weightKg != null && weightKg in 0.2..100.0)) &&
         (height.isBlank() || (heightCm != null && heightCm in 10.0..250.0)) &&
         (head.isBlank() || (headCm != null && headCm in 10.0..100.0))
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Add measurement") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
                     value = weight, onValueChange = { weight = it },
                     label = { Text(if (imperial) "Weight (lb)" else "Weight (kg)") },
@@ -647,9 +688,8 @@ fun GrowthDialog(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-            }
-        },
-        confirmButton = {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
             Button(
                 enabled = valid,
                 onClick = {
@@ -672,9 +712,8 @@ fun GrowthDialog(
                     onDismiss()
                 }
             ) { Text("Save") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
-    )
+        }
+    }
     if (showDatePicker) {
         BirthDatePicker(
             initialEpochDay = measuredDay,
