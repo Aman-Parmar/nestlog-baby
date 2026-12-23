@@ -20,7 +20,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
-import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.singhsec.nestlog.billing.OfferInfo
@@ -67,9 +67,19 @@ import java.time.LocalDate
 class QaComposeTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
-    // Dialog text fields/chips: cursor-blink animation never idles under
-    // Robolectric, so dialog tests freeze the clock (scroll tests need it live).
-    private fun freezeClock() { rule.mainClock.autoAdvance = false }
+    // AlertDialog + OutlinedTextField never idles under Robolectric (cursor
+    // blink), so dialog tests drive semantics actions directly, bypassing
+    // touch injection + waitForIdle. Callbacks under test are identical.
+    private fun clickText(text: String) {
+        rule.onNodeWithText(text).performSemanticsAction(
+            androidx.compose.ui.semantics.SemanticsActions.OnClick
+        )
+    }
+    private fun setField(index: Int, value: String) {
+        rule.onAllNodes(hasSetTextAction())[index].performSemanticsAction(
+            androidx.compose.ui.semantics.SemanticsActions.SetText
+        ) { it(value) }
+    }
 
     @Composable
     private fun Wrap(state: UiState = Demo.state(), body: @Composable () -> Unit) {
@@ -512,7 +522,6 @@ class QaComposeTest {
             entries = entries,
             settings = base.settings.copy(imperial = imperial, lastBottleMl = 120.0)
         )
-        freezeClock()
         rule.setContent {
             Wrap(state) {
                 LogDialog(type, state, onDismiss = {},
@@ -529,19 +538,19 @@ class QaComposeTest {
         assertEquals(listOf(EntryType.BREAST to "R"), started)
     }
 
-    @Test fun logBottleSave() {
+    @Test(timeout = 30_000) fun logBottleSave() {
         val (logged, _, _) = logDialog(EntryType.BOTTLE)
-        rule.onNodeWithText("Formula").performClick()
-        rule.onNodeWithText("Save").performClick()
+        clickText("Formula")
+        clickText("Save")
         assertEquals(1, logged.size)
         assertEquals(120.0, logged[0].amountMl!!, 0.001)
         assertEquals("formula", logged[0].subtype)
     }
 
-    @Test fun logDiaperSave() {
+    @Test(timeout = 30_000) fun logDiaperSave() {
         val (logged, _, _) = logDialog(EntryType.DIAPER)
-        rule.onNodeWithText("Both").performClick()
-        rule.onNodeWithText("Save").performClick()
+        clickText("Both")
+        clickText("Save")
         assertEquals("mixed", logged[0].subtype)
     }
 
@@ -562,26 +571,25 @@ class QaComposeTest {
 
     @Test fun logPumpManualAndTummyTimer() {
         val (logged, _, _) = logDialog(EntryType.PUMP)
-        rule.onNodeWithText("Save").performClick()
+        clickText("Save")
         assertEquals(EntryType.PUMP, logged[0].type)
         assertEquals(logged[0].startMs, logged[0].endMs)
         assertEquals(120.0, logged[0].amountMl!!, 0.001)
     }
 
-    @Test fun logSolidsAndNote() {
+    @Test(timeout = 30_000) fun logSolidsAndNote() {
         val (logged, _, _) = logDialog(EntryType.SOLIDS)
-        rule.onAllNodes(hasSetTextAction())[0].performTextInput("sweet potato")
-        rule.onNodeWithText("Save").performClick()
+        setField(0, "sweet potato")
+        clickText("Save")
         assertEquals("sweet potato", logged[0].note)
     }
 
-    @Test fun logTempValidationImperial() {
+    @Test(timeout = 30_000) fun logTempValidationImperial() {
         val (logged, _, _) = logDialog(EntryType.TEMP, imperial = true)
-        val field = rule.onAllNodes(hasSetTextAction())[0]
-        field.performTextClearance(); field.performTextInput("200")
+setField(0, "200")
         rule.onNodeWithText("Save").assertIsNotEnabled()
-        field.performTextClearance(); field.performTextInput("100.4")
-        rule.onNodeWithText("Save").assertIsEnabled().performClick()
+        setField(0, "100.4")
+        rule.onNodeWithText("Save").assertIsEnabled(); clickText("Save")
         assertEquals(38.0, logged[0].tempC!!, 0.01)
     }
 
@@ -594,8 +602,7 @@ class QaComposeTest {
     }
 
     // ---- Edit dialog ----
-    @Test fun editEntrySaveAndClearFields() {
-        freezeClock()
+    @Test(timeout = 30_000) fun editEntrySaveAndClearFields() {
         var saved: EntryData? = null
         val state = Demo.state(pro = true)
         val entry = EntryData(
@@ -609,17 +616,15 @@ class QaComposeTest {
                     onSave = { saved = it }, onDelete = {})
             }
         }
-        rule.onNodeWithText("Breast milk").performClick()
+        clickText("Breast milk")
         // Clear amount -> saved as null (clearing must work).
-        val amountField = rule.onAllNodes(hasSetTextAction())[0]
-        amountField.performTextClearance()
-        rule.onNodeWithText("Save").performClick()
+setField(0, "")
+        clickText("Save")
         assertEquals("breastmilk", saved!!.subtype)
         assertNull(saved!!.amountMl)
     }
 
-    @Test fun editEntryInvalidAmountAndDeleteConfirm() {
-        freezeClock()
+    @Test(timeout = 30_000) fun editEntryInvalidAmountAndDeleteConfirm() {
         var deleted: EntryData? = null
         val state = Demo.state(pro = true)
         val entry = EntryData(
@@ -632,16 +637,14 @@ class QaComposeTest {
                     onSave = {}, onDelete = { deleted = it })
             }
         }
-        val amountField = rule.onAllNodes(hasSetTextAction())[0]
-        amountField.performTextClearance(); amountField.performTextInput("99999")
+setField(0, "99999")
         rule.onNodeWithText("Save").assertIsNotEnabled()
-        rule.onNodeWithText("Delete this entry").performClick()
-        rule.onNodeWithText("Delete").performClick()
+        clickText("Delete this entry")
+        clickText("Delete")
         assertEquals(5L, deleted!!.id)
     }
 
-    @Test fun editEntryTimeShiftValidation() {
-        freezeClock()
+    @Test(timeout = 30_000) fun editEntryTimeShiftValidation() {
         val state = Demo.state(pro = true)
         // Entry ending 2 minutes ago: shifting start +5m repeatedly past end invalidates.
         val entry = EntryData(
@@ -652,28 +655,26 @@ class QaComposeTest {
             Wrap(state) { EditEntryDialog(entry, state, onDismiss = {}, onSave = {}, onDelete = {}) }
         }
         rule.onNodeWithText("Save").assertIsEnabled()
-        rule.onNodeWithText("Start +5m").performClick()
-        rule.onNodeWithText("Start +5m").performClick()
+        clickText("Start +5m")
+        clickText("Start +5m")
         rule.onNodeWithText("Save").assertIsNotEnabled()
-        rule.onNodeWithText("Start −5m").performClick()
-        rule.onNodeWithText("Start −5m").performClick()
+        clickText("Start −5m")
+        clickText("Start −5m")
         rule.onNodeWithText("Save").assertIsEnabled()
     }
 
     // ---- Child / growth / pump-stop / confirm dialogs ----
-    @Test fun childDialogSave() {
-        freezeClock()
+    @Test(timeout = 30_000) fun childDialogSave() {
         var saved: Pair<String, Long>? = null
         rule.setContent {
             Wrap { ChildDialog(null, onDismiss = {}, onSave = { n, d -> saved = n to d }) }
         }
-        rule.onAllNodes(hasSetTextAction())[0].performTextInput("Leo")
-        rule.onNodeWithText("Save").performClick()
+        setField(0, "Leo")
+        clickText("Save")
         assertEquals("Leo", saved!!.first)
     }
 
-    @Test fun growthDialogValidationAndImperialSave() {
-        freezeClock()
+    @Test(timeout = 30_000) fun growthDialogValidationAndImperialSave() {
         var saved: GrowthData? = null
         val base = Demo.state(pro = true)
         val state = base.copy(settings = base.settings.copy(imperial = true))
@@ -681,20 +682,18 @@ class QaComposeTest {
             Wrap(state) { GrowthDialog(state, onDismiss = {}, onSave = { saved = it }) }
         }
         rule.onNodeWithText("Save").assertIsNotEnabled()
-        val fields = rule.onAllNodes(hasSetTextAction())
-        fields[0].performTextInput("12.5") // lb
-        fields[1].performTextInput("24")   // in
-        rule.onNodeWithText("Save").assertIsEnabled().performClick()
+setField(0, "12.5") // lb
+        setField(1, "24") // in
+        rule.onNodeWithText("Save").assertIsEnabled(); clickText("Save")
         assertEquals(5.67, saved!!.weightKg!!, 0.01)
         assertEquals(60.96, saved!!.heightCm!!, 0.01)
         assertNull(saved!!.headCm)
     }
 
-    @Test fun growthDialogInvalidRange() {
-        freezeClock()
+    @Test(timeout = 30_000) fun growthDialogInvalidRange() {
         val state = Demo.state(pro = true)
         rule.setContent { Wrap(state) { GrowthDialog(state, onDismiss = {}, onSave = {}) } }
-        rule.onAllNodes(hasSetTextAction())[0].performTextInput("500")
+        setField(0, "500")
         rule.onNodeWithText("Save").assertIsNotEnabled()
     }
 
