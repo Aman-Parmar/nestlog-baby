@@ -274,14 +274,25 @@ fun NestMoon(
             val r = (if (i % 2 == 0) 3.2f else 2.1f) * (w / 320f).coerceAtLeast(0.6f)
             drawCircle(star.copy(alpha = 0.85f), radius = r, center = Offset(w * fx, h * fy))
         }
-        // Crescent moon, upper right of the nest
+        // Crescent moon, upper right of the nest — a true clipped
+        // crescent so it sits cleanly on any gradient sky.
         val moonCenter = Offset(w * 0.60f, h * 0.34f)
         val moonR = w * 0.21f
-        drawCircle(moon, radius = moonR, center = moonCenter)
-        drawCircle(
-            sky, radius = moonR * 0.86f,
-            center = Offset(moonCenter.x + moonR * 0.52f, moonCenter.y - moonR * 0.30f)
-        )
+        val moonPath = Path().apply {
+            addOval(androidx.compose.ui.geometry.Rect(moonCenter, moonR))
+        }
+        val cutPath = Path().apply {
+            addOval(
+                androidx.compose.ui.geometry.Rect(
+                    Offset(moonCenter.x + moonR * 0.52f, moonCenter.y - moonR * 0.30f),
+                    moonR * 0.86f
+                )
+            )
+        }
+        val crescent = Path().apply {
+            op(moonPath, cutPath, androidx.compose.ui.graphics.PathOperation.Difference)
+        }
+        drawPath(crescent, moon)
         // Egg resting in the nest
         drawOval(
             egg,
