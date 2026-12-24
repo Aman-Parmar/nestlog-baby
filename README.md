@@ -38,3 +38,7 @@ Phone compile/target SDK 36, Wear target SDK 35, minSdk 26 / 30.
 - `wear/` — Wear OS app (Compose for Wear OS, Tile, complication, Data Layer)
 - `docs/screenshots/` — Roborazzi screenshot set
 - `docs/play/` — Play listing copy, privacy policy, Data Safety
+
+## License
+
+Proprietary. All rights reserved. See [LICENSE](LICENSE). No commercial use without written permission.
